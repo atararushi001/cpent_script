@@ -1,0 +1,319 @@
+#!/usr/bin/env bash
+
+# ============================================================
+# CPENT Toolkit - Web Enumeration Module
+# Usage:
+#   ./web.sh <TARGET> <TARGET_DIRECTORY>
+#
+# Authorized penetration-testing / exam environments only.
+# Enumeration only - no exploitation.
+# ============================================================
+
+set -u
+
+TARGET="${1:-}"
+TARGET_DIR="${2:-}"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+if [[ -z "$TARGET" || -z "$TARGET_DIR" ]]; then
+    echo "Usage: $0 <TARGET> <TARGET_DIRECTORY>"
+    exit 1
+fi
+
+WEB_DIR="$TARGET_DIR/03_web"
+
+mkdir -p "$WEB_DIR"
+
+log() {
+    echo -e "${BLUE}[*]${NC} $1"
+}
+
+ok() {
+    echo -e "${GREEN}[+]${NC} $1"
+}
+
+warn() {
+    echo -e "${YELLOW}[!]${NC} $1"
+}
+
+exists() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+echo -e "${CYAN}"
+echo "============================================================"
+echo "                    WEB ENUMERATION"
+echo "============================================================"
+echo -e "${NC}"
+
+echo "Target: $TARGET"
+echo "Output: $WEB_DIR"
+echo
+
+# ------------------------------------------------------------
+# Determine HTTP/HTTPS targets
+# ------------------------------------------------------------
+
+URLS=()
+
+if exists curl; then
+
+    log "Checking HTTPS..."
+
+    if curl -k -sS --max-time 8 \
+        -o /dev/null \
+        -w "%{http_code}" \
+        "https://$TARGET" | grep -qE '^[0-9]{3}$'; then
+
+        URLS+=("https://$TARGET")
+        ok "HTTPS detected"
+    fi
+
+    log "Checking HTTP..."
+
+    if curl -sS --max-time 8 \
+        -o /dev/null \
+        -w "%{http_code}" \
+        "http://$TARGET" | grep -qE '^[0-9]{3}$'; then
+
+        URLS+=("http://$TARGET")
+        ok "HTTP detected"
+    fi
+
+fi
+
+if [[ ${#URLS[@]} -eq 0 ]]; then
+    warn "No HTTP/HTTPS service detected."
+    exit 0
+fi
+
+# ------------------------------------------------------------
+# Process each URL
+# ------------------------------------------------------------
+
+for URL in "${URLS[@]}"; do
+
+    # Convert URL into a safe filename.
+    SAFE_NAME=$(echo "$URL" | sed 's#https\?://##; s#[/:]#_#g')
+
+    echo
+    echo "------------------------------------------------------------"
+    echo "Target URL: $URL"
+    echo "------------------------------------------------------------"
+
+    # --------------------------------------------------------
+    # HTTP headers
+    # --------------------------------------------------------
+
+    log "Collecting HTTP headers..."
+
+    curl -k -sS -I \
+        --max-time 15 \
+        "$URL" \
+        > "$WEB_DIR/${SAFE_NAME}_headers.txt" 2>&1
+
+    ok "Headers saved."
+
+    # --------------------------------------------------------
+    # Final URL / redirect information
+    # --------------------------------------------------------
+
+    log "Checking redirects..."
+
+    curl -k -sS \
+        -L \
+        -o /dev/null \
+        -w "URL: %{url_effective}\nHTTP: %{http_code}\nServer: %{remote_server}\nContent-Type: %{content_type}\n" \
+        --max-time 15 \
+        "$URL" \
+        > "$WEB_DIR/${SAFE_NAME}_response_info.txt" 2>&1
+
+    # --------------------------------------------------------
+    # robots.txt
+    # --------------------------------------------------------
+
+    log "Checking robots.txt..."
+
+    curl -k -sS \
+        --max-time 10 \
+        "$URL/robots.txt" \
+        > "$WEB_DIR/${SAFE_NAME}_robots.txt" 2>&1
+
+    # --------------------------------------------------------
+    # sitemap.xml
+    # --------------------------------------------------------
+
+    log "Checking sitemap.xml..."
+
+    curl -k -sS \
+        --max-time 10 \
+        "$URL/sitemap.xml" \
+        > "$WEB_DIR/${SAFE_NAME}_sitemap.xml" 2>&1
+
+    # --------------------------------------------------------
+    # Common security files
+    # --------------------------------------------------------
+
+    log "Checking common files..."
+
+    {
+        echo "===== security.txt ====="
+        curl -k -sS --max-time 10 "$URL/.well-known/security.txt"
+
+        echo
+        echo "===== humans.txt ====="
+        curl -k -sS --max-time 10 "$URL/humans.txt"
+
+        echo
+        echo "===== crossdomain.xml ====="
+        curl -k -sS --max-time 10 "$URL/crossdomain.xml"
+
+        echo
+        echo "===== clientaccesspolicy.xml ====="
+        curl -k -sS --max-time 10 "$URL/clientaccesspolicy.xml"
+
+    } > "$WEB_DIR/${SAFE_NAME}_common_files.txt" 2>&1
+
+    # --------------------------------------------------------
+    # WhatWeb
+    # --------------------------------------------------------
+
+    if exists whatweb; then
+
+        log "Running WhatWeb..."
+
+        whatweb \
+            --color=never \
+            "$URL" \
+            > "$WEB_DIR/${SAFE_NAME}_whatweb.txt" 2>&1
+
+        ok "WhatWeb results saved."
+
+    else
+        warn "WhatWeb not installed - skipping."
+    fi
+
+    # --------------------------------------------------------
+    # Nikto
+    # --------------------------------------------------------
+
+    if exists nikto; then
+
+        log "Running Nikto..."
+
+        nikto \
+            -host "$URL" \
+            -nointeractive \
+            > "$WEB_DIR/${SAFE_NAME}_nikto.txt" 2>&1
+
+        ok "Nikto results saved."
+
+    else
+        warn "Nikto not installed - skipping."
+    fi
+
+    # --------------------------------------------------------
+    # Gobuster
+    # --------------------------------------------------------
+
+    WORDLIST=""
+
+    for candidate in \
+        "/usr/share/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt" \
+        "/usr/share/seclists/Discovery/Web-Content/common.txt" \
+        "/usr/share/wordlists/dirb/common.txt"
+    do
+        if [[ -f "$candidate" ]]; then
+            WORDLIST="$candidate"
+            break
+        fi
+    done
+
+    if exists gobuster && [[ -n "$WORDLIST" ]]; then
+
+        log "Running Gobuster..."
+
+        gobuster dir \
+            -u "$URL" \
+            -w "$WORDLIST" \
+            -t 20 \
+            --no-error \
+            -o "$WEB_DIR/${SAFE_NAME}_gobuster.txt" \
+            2>&1
+
+        ok "Gobuster results saved."
+
+    elif ! exists gobuster; then
+
+        warn "Gobuster not installed - skipping."
+
+    else
+
+        warn "No suitable Gobuster wordlist found - skipping."
+
+    fi
+
+    # --------------------------------------------------------
+    # FFUF
+    # --------------------------------------------------------
+
+    if exists ffuf && [[ -n "$WORDLIST" ]]; then
+
+        log "Running FFUF..."
+
+        ffuf \
+            -u "$URL/FUZZ" \
+            -w "$WORDLIST" \
+            -t 20 \
+            -mc 200,204,301,302,307,401,403 \
+            -of text \
+            -o "$WEB_DIR/${SAFE_NAME}_ffuf.txt" \
+            -s
+
+        ok "FFUF results saved."
+
+    elif ! exists ffuf; then
+
+        warn "FFUF not installed - skipping."
+
+    fi
+
+done
+
+# ------------------------------------------------------------
+# Create web summary
+# ------------------------------------------------------------
+
+SUMMARY="$WEB_DIR/WEB_SUMMARY.txt"
+
+{
+    echo "============================================================"
+    echo "                    WEB ENUMERATION SUMMARY"
+    echo "============================================================"
+    echo "Target: $TARGET"
+    echo "Date  : $(date)"
+    echo
+
+    echo "Detected URLs:"
+    printf '%s\n' "${URLS[@]}"
+
+    echo
+    echo "Collected files:"
+    find "$WEB_DIR" -maxdepth 1 -type f \
+        -printf '%f\n' 2>/dev/null | sort
+
+    echo
+    echo "============================================================"
+
+} > "$SUMMARY"
+
+ok "Web enumeration completed."
+ok "Results saved to: $WEB_DIR"
+
+echo

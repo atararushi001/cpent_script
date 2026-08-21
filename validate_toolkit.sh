@@ -86,6 +86,9 @@ EXPECTED=(
     credential_audit.sh
     cheatsheet.sh
     pivoting/pivot_helper.sh
+    reporting/finding_tracker.sh
+    reporting/pivot_tracker.sh
+    reporting/final_report.sh
     network/ssh_forward_helper.sh
     network/chisel_helper.sh
     network/proxychains_helper.sh

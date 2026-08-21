@@ -101,6 +101,7 @@ EXPECTED=(
     exploits/file_transfer.sh
     web/wordpress_attack.sh
     web/sqli_helper.sh
+    services/devops_enum.sh
 )
 
 log "Checking expected modules across 5 CPENT ranges & pivoting..."

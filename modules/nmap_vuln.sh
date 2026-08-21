@@ -67,17 +67,24 @@ nmap \
 
 ok "Service inventory saved."
 
-# ------------------------------------------------------------
-# Safe NSE vulnerability checks
-# ------------------------------------------------------------
+# Read all discovered open ports if available from previous phase
+PORTS_ARG=""
+if [[ -f "$TARGET_DIR/02_nmap/open_tcp_ports.txt" ]]; then
+    DISCOVERED_PORTS="$(cat "$TARGET_DIR/02_nmap/open_tcp_ports.txt" 2>/dev/null | tr -d ' \t\r\n')"
+    if [[ -n "$DISCOVERED_PORTS" ]]; then
+        PORTS_ARG="-p $DISCOVERED_PORTS"
+        log "Targeting discovered open ports for vulnerability analysis: $DISCOVERED_PORTS"
+    fi
+fi
 
-log "Running Nmap safe vulnerability scripts..."
+log "Running Nmap vulnerability & service scripts on open ports..."
 
 nmap \
     -Pn \
     -n \
     -sV \
-    --script "safe and vuln" \
+    ${PORTS_ARG} \
+    --script "vuln,safe,auth,discovery" \
     "$TARGET" \
     -oN "$VULN_DIR/nse_vuln.txt" \
     2>&1

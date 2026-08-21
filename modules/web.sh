@@ -57,39 +57,41 @@ echo "Output: $WEB_DIR"
 echo
 
 # ------------------------------------------------------------
-# Determine HTTP/HTTPS targets
+# Determine HTTP/HTTPS targets dynamically across ALL open ports
 # ------------------------------------------------------------
 
 URLS=()
 
+# Gather candidate ports: 80, 443 + any open port detected in Nmap
+CANDIDATE_PORTS=("80" "443" "8000" "8008" "8080" "8081" "8443" "8888" "3000" "5000" "9000" "9090" "10000")
+if [[ -f "$TARGET_DIR/02_nmap/open_tcp_ports.txt" ]]; then
+    IFS=',' read -ra DISCOVERED <<< "$(cat "$TARGET_DIR/02_nmap/open_tcp_ports.txt" 2>/dev/null | tr -d ' \t\r\n')"
+    for p in "${DISCOVERED[@]}"; do
+        [[ -n "$p" ]] && CANDIDATE_PORTS+=("$p")
+    done
+fi
+
+# De-duplicate candidate ports
+UNIQUE_PORTS=($(printf "%s\n" "${CANDIDATE_PORTS[@]}" | sort -n -u))
+
 if exists curl; then
+    log "Probing web services across candidate open ports: ${UNIQUE_PORTS[*]}..."
 
-    log "Checking HTTPS..."
-
-    if curl -k -sS --max-time 8 \
-        -o /dev/null \
-        -w "%{http_code}" \
-        "https://$TARGET" | grep -qE '^[0-9]{3}$'; then
-
-        URLS+=("https://$TARGET")
-        ok "HTTPS detected"
-    fi
-
-    log "Checking HTTP..."
-
-    if curl -sS --max-time 8 \
-        -o /dev/null \
-        -w "%{http_code}" \
-        "http://$TARGET" | grep -qE '^[0-9]{3}$'; then
-
-        URLS+=("http://$TARGET")
-        ok "HTTP detected"
-    fi
-
+    for PORT in "${UNIQUE_PORTS[@]}"; do
+        # Test HTTP
+        if curl -sS --max-time 4 -o /dev/null -w "%{http_code}" "http://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[0-9]{3}$'; then
+            URLS+=("http://${TARGET}:${PORT}")
+            ok "HTTP detected on port $PORT"
+        # Test HTTPS
+        elif curl -k -sS --max-time 4 -o /dev/null -w "%{http_code}" "https://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[0-9]{3}$'; then
+            URLS+=("https://${TARGET}:${PORT}")
+            ok "HTTPS detected on port $PORT"
+        fi
+    done
 fi
 
 if [[ ${#URLS[@]} -eq 0 ]]; then
-    warn "No HTTP/HTTPS service detected."
+    warn "No HTTP/HTTPS service detected on target ports."
     exit 0
 fi
 

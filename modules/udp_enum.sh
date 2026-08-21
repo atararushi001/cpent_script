@@ -143,7 +143,7 @@ fi
 
 if grep -qE '^161/udp[[:space:]]+open' "$UDP_DIR/udp_top100.txt" 2>/dev/null; then
 
-    log "SNMP detected."
+    log "SNMP detected — running deep SNMP enumeration..."
 
     nmap \
         -Pn \
@@ -151,9 +151,17 @@ if grep -qE '^161/udp[[:space:]]+open' "$UDP_DIR/udp_top100.txt" 2>/dev/null; th
         -sU \
         -p 161 \
         -sV \
+        --script "snmp-info,snmp-interfaces,snmp-sysdescr,snmp-processes,snmp-win32-users,snmp-brute" \
         "$TARGET" \
         -oN "$UDP_DIR/snmp.txt" \
         2>&1
+
+    if command -v snmpwalk >/dev/null 2>&1; then
+        for comm in public private manager cisco; do
+            log "Testing snmpwalk with community string: $comm..."
+            snmpwalk -v2c -c "$comm" "$TARGET" 1.3.6.1.2.1.1 2>/dev/null >> "$UDP_DIR/snmpwalk_${comm}.txt" || true
+        done
+    fi
 fi
 
 if grep -qE '^123/udp[[:space:]]+open' "$UDP_DIR/udp_top100.txt" 2>/dev/null; then

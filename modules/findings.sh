@@ -354,6 +354,60 @@ section "NMAP SERVICE INFORMATION"
 } >> "$FINDINGS"
 
 # ------------------------------------------------------------
+# Centralized Credential & Loot Harvester
+# ------------------------------------------------------------
+
+section "CREDENTIALS, SECRETS & LOOT HARVEST"
+
+LOOT_FILE="$TARGET_DIR/LOOT_REPORT.txt"
+
+{
+    echo "============================================================"
+    echo "            CPENT DISCOVERED CREDENTIALS & SECRETS"
+    echo "============================================================"
+    echo "Target: $TARGET"
+    echo "Date  : $(date)"
+    echo
+    echo "--- 1. Potential Passwords, Secrets & Keys ---"
+    grep -RhiE \
+        'password|passwd|secret|api_key|token|private_key|BEGIN (RSA|OPENSSH) PRIVATE KEY' \
+        "$TARGET_DIR" \
+        --exclude='*.py' --exclude='*.sh' 2>/dev/null |
+        grep -vE '(?i)(nmap|curl|gobuster|nikto|searchsploit|Usage:)' |
+        sort -u | head -n 50 || echo "None found."
+
+    echo
+    echo "--- 2. Potential Hashes & Tokens ---"
+    grep -RhiE \
+        '\$krb5tgs\$|\$krb5asrep\$|\$NT\$|[a-f0-9]{32}:[a-f0-9]{32}|[a-f0-9]{32}' \
+        "$TARGET_DIR" \
+        --exclude='*.py' --exclude='*.sh' 2>/dev/null |
+        sort -u | head -n 50 || echo "None found."
+
+    echo
+    echo "--- 3. Discovered Users & Accounts ---"
+    grep -RhiE \
+        'User:|Account:|Username:|Administrator|admin|root|guest' \
+        "$TARGET_DIR" \
+        --exclude='*.py' --exclude='*.sh' 2>/dev/null |
+        grep -vE '(?i)(nmap|curl|Usage:)' |
+        sort -u | head -n 50 || echo "None found."
+
+    echo
+    echo "--- 4. Unauthenticated / Anonymous Access Leads ---"
+    grep -RhiE \
+        'Anonymous FTP login allowed|Anonymous access allowed|Null session|No authentication required|ClearFuncs|unauth' \
+        "$TARGET_DIR" \
+        --exclude='*.py' --exclude='*.sh' 2>/dev/null |
+        sort -u | head -n 30 || echo "None found."
+
+    echo "============================================================"
+} > "$LOOT_FILE"
+
+cat "$LOOT_FILE" >> "$FINDINGS"
+ok "Loot & Credential aggregation saved to: $LOOT_FILE"
+
+# ------------------------------------------------------------
 # Files generated
 # ------------------------------------------------------------
 

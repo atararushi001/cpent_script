@@ -293,6 +293,14 @@ detect_and_run() {
     if [[ "$ports" =~ (^|,)(80|443|8080)(,|$) ]]; then
         [[ -f "$MODULE_DIR/iis_enum.sh" ]] && run_module "iis_enum.sh"
     fi
+
+    # DevOps, Cloud & Orchestration (SaltStack 4505/4506, Docker 2375/2376, K8s 6443/10250, Elasticsearch 9200, MongoDB 27017)
+    if [[ "$ports" =~ (^|,)(4505|4506|2375|2376|5601|6443|8443|9200|10250|10255|27017)(,|$) ]]; then
+        if [[ -f "$MODULE_DIR/services/devops_enum.sh" ]]; then
+            chmod +x "$MODULE_DIR/services/devops_enum.sh"
+            "$MODULE_DIR/services/devops_enum.sh" "$TARGET" "$TARGET_DIR"
+        fi
+    fi
 }
 
 # ============================================================

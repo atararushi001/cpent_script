@@ -44,6 +44,11 @@ usage() {
     echo "  osint      Passive OSINT & reconnaissance"
     echo "  map        Generate ASCII network topology map"
     echo "  exam       Exam session manager (timer + auto-backup)"
+    echo "  wireless   Wireless attack helper (WPA2/WPS/PMKID)"
+    echo "  mitm       MITM & NTLM capture helper (Responder/Relay)"
+    echo "  ipv6       IPv6 enumeration & attack"
+    echo "  docker     Docker & container escape reference"
+    echo "  hash       Hash identification & auto-cracking"
     echo
     echo "Options:"
     echo "  --proxy HOST:PORT   Route scans through SOCKS5 proxy (e.g. 127.0.0.1:1080)"
@@ -648,6 +653,71 @@ run_network_map() {
 }
 
 # ============================================================
+# MODE: WIRELESS
+# ============================================================
+
+run_wireless() {
+    if [[ -f "$MODULE_DIR/network/wireless_enum.sh" ]]; then
+        chmod +x "$MODULE_DIR/network/wireless_enum.sh"
+        "$MODULE_DIR/network/wireless_enum.sh" "$TARGET" "${3:-all}" "${4:-}" "${5:-}"
+    else
+        warn "modules/network/wireless_enum.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: MITM & RESPONDER
+# ============================================================
+
+run_mitm() {
+    if [[ -f "$MODULE_DIR/network/mitm_helper.sh" ]]; then
+        chmod +x "$MODULE_DIR/network/mitm_helper.sh"
+        "$MODULE_DIR/network/mitm_helper.sh" "$TARGET" "${3:-all}"
+    else
+        warn "modules/network/mitm_helper.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: IPV6 ENUM
+# ============================================================
+
+run_ipv6() {
+    if [[ -f "$MODULE_DIR/network/ipv6_enum.sh" ]]; then
+        chmod +x "$MODULE_DIR/network/ipv6_enum.sh"
+        "$MODULE_DIR/network/ipv6_enum.sh" "$TARGET" "$OUTPUT_BASE/$TARGET/ipv6"
+    else
+        warn "modules/network/ipv6_enum.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: DOCKER ESCAPE
+# ============================================================
+
+run_docker() {
+    if [[ -f "$MODULE_DIR/privesc/docker_escape.sh" ]]; then
+        chmod +x "$MODULE_DIR/privesc/docker_escape.sh"
+        "$MODULE_DIR/privesc/docker_escape.sh" "${3:-all}"
+    else
+        warn "modules/privesc/docker_escape.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: HASH CRACK
+# ============================================================
+
+run_hash() {
+    if [[ -f "$MODULE_DIR/reporting/hash_crack.sh" ]]; then
+        chmod +x "$MODULE_DIR/reporting/hash_crack.sh"
+        "$MODULE_DIR/reporting/hash_crack.sh" "$TARGET" "${3:-}"
+    else
+        warn "modules/reporting/hash_crack.sh not found."
+    fi
+}
+
+# ============================================================
 
 run_privesc() {
     echo
@@ -747,6 +817,31 @@ main() {
     if [[ "$MODE" == "exam" ]]; then
         validate_target; setup_output
         run_exam "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "wireless" ]]; then
+        run_wireless "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "mitm" ]]; then
+        run_mitm "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "ipv6" ]]; then
+        run_ipv6
+        exit 0
+    fi
+
+    if [[ "$MODE" == "docker" ]]; then
+        run_docker "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "hash" ]]; then
+        run_hash "$@"
         exit 0
     fi
 

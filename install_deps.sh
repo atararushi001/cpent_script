@@ -83,10 +83,15 @@ check_tool nslookup      || apt_install dnsutils
 label "WEB EXPLOITATION"
 check_tool gobuster      || apt_install gobuster
 check_tool ffuf          || apt_install ffuf
+check_tool feroxbuster   || apt_install feroxbuster
 check_tool nikto         || apt_install nikto
 check_tool whatweb       || apt_install whatweb
 check_tool wpscan        || apt_install wpscan
 check_tool sqlmap        || apt_install sqlmap
+check_tool cewl          || apt_install cewl
+check_tool scrot         || apt_install scrot
+check_tool cutycapt      || apt_install cutycapt
+check_tool theHarvester  || apt_install theharvester
 check_tool burpsuite 2>/dev/null || warn "BurpSuite: manual install from portswigger.net"
 
 # ─────────────────────────────────────────────
@@ -152,6 +157,21 @@ check_tool proxychains4  || apt_install proxychains4
 check_tool socat         || apt_install socat
 check_tool sshuttle      || apt_install sshuttle
 check_tool plink         || warn "plink: download PuTTY suite from putty.org"
+check_tool responder     || apt_install responder
+check_tool bettercap     || apt_install bettercap
+check_tool arpspoof      || apt_install dsniff
+check_tool onesixtyone   || apt_install onesixtyone
+
+# ─────────────────────────────────────────────
+# Wireless Tools
+# ─────────────────────────────────────────────
+label "WIRELESS ATTACKS"
+check_tool aircrack-ng   || apt_install aircrack-ng
+check_tool airodump-ng   || apt_install aircrack-ng
+check_tool aireplay-ng   || apt_install aircrack-ng
+check_tool reaver        || apt_install reaver
+check_tool bully         || apt_install bully
+check_tool wash          || apt_install reaver
 
 # ─────────────────────────────────────────────
 # Binary / BOF Tools
@@ -216,6 +236,14 @@ download_if_missing "PrintSpoofer64.exe" \
 download_if_missing "GodPotato.exe" \
     "https://github.com/BeichenDream/GodPotato/releases/latest/download/GodPotato-NET4.exe" \
     "$TOOLS_DIR/GodPotato-NET4.exe"
+
+download_if_missing "PwnKit" \
+    "https://raw.githubusercontent.com/ly4k/PwnKit/main/PwnKit" \
+    "$TOOLS_DIR/PwnKit"
+
+download_if_missing "Watson.exe" \
+    "https://github.com/rasta-mouse/Watson/releases/download/v2.0/Watson.exe" \
+    "$TOOLS_DIR/Watson.exe"
 
 # ─────────────────────────────────────────────
 # Wordlists Check

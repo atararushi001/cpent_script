@@ -116,7 +116,11 @@ EXPECTED=(
     privesc/windows_privesc.sh
     privesc/cron_monitor.sh
     privesc/persistence.sh
+    privesc/docker_escape.sh
     network/port_forward_auto.sh
+    network/ipv6_enum.sh
+    network/mitm_helper.sh
+    network/wireless_enum.sh
     reporting/proof_collector.sh
     reporting/hash_crack.sh
     reporting/network_map.sh
@@ -124,6 +128,28 @@ EXPECTED=(
     recon/osint.sh
     recon/custom_wordlist.sh
     ad/ad_full_attack.sh
+    web/ssrf_tester.sh
+    web/ssti_tester.sh
+    web/auth_bypass.sh
+    exploits/msf_helper.sh
+    exploits/exploit_suggester.sh
+    exploits/macro_payload.sh
+    services/snmp_exploit.sh
+    web/cmdi_tester.sh
+    web/deserialization_helper.sh
+    web/graphql_tester.sh
+    web/idor_tester.sh
+    web/cache_poison_tester.sh
+    ad/adcs_audit.sh
+    web/prototype_pollution.sh
+    web/api_security_audit.sh
+    network/coercion_helper.sh
+    binary/rop_builder.sh
+    iot/scada_enum.sh
+    network/ligolo_helper.sh
+    web/nosqli_tester.sh
+    ad/ad_shadow_credentials.sh
+    web/oauth_tester.sh
 )
 
 log "Checking expected modules across 5 CPENT ranges & pivoting..."

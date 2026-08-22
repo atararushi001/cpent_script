@@ -19,7 +19,8 @@ An enterprise-grade, multi-stage assessment and automation framework tailored fo
 
 The toolkit operates as a modular framework:
 - **`cpent.sh`**: Central orchestrator coordinating host reconnaissance, dynamic service detection, exploit assistance, background parallel scanning (UDP + TCP), and automated findings generation.
-- **`modules/`**: Over 83 specialized standalone and chained assessment scripts covering Network, Web, Active Directory, Pivoting, Binary Analysis, IoT/Firmware, and Privilege Escalation.
+- **`USAGE_MANUAL.md`**: [Full Operational Handbook & Step-by-Step Playbook](USAGE_MANUAL.md) covering all exam ranges, attack killchains, and pivoting strategies.
+- **`modules/`**: Over 98 specialized standalone and chained assessment scripts covering Network, Web, Active Directory, Pivoting, Binary Analysis, IoT/Firmware, SCADA, and Privilege Escalation.
 - **`output/`**: Structured per-target directory structure maintaining scan artifacts, raw logs, proof submissions, and evidence archives.
 
 ---

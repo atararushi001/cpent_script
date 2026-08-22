@@ -14,13 +14,18 @@ CYAN='\033[0;36m'
 MAGENTA='\033[0;35m'
 NC='\033[0m'
 
+# Global proxy setting (set by --proxy flag)
+PROXY_HOST=""
+PROXY_PORT=""
+PROXY_MODE=false
+
 usage() {
     echo -e "${CYAN}"
     echo "============================================================"
     echo "            CPENT AUTOMATIC TOOLKIT v$VERSION"
     echo "============================================================"
     echo -e "${NC}"
-    echo "Usage: $0 <TARGET> [MODE]"
+    echo "Usage: $0 <TARGET> [MODE] [--proxy HOST:PORT]"
     echo
     echo "Modes:"
     echo "  full       Run everything (default)"
@@ -30,12 +35,24 @@ usage() {
     echo "  ad         Active Directory enumeration"
     echo "  iot        IoT device enumeration"
     echo "  vuln       Vulnerability scanning"
+    echo "  privesc    Print Linux & Windows PrivEsc reference"
+    echo "  persist    Print Linux & Windows persistence reference"
+    echo "  spray      Password spray helper (interactive)"
     echo "  pivot      Print pivoting reference"
     echo "  cheat      Print exam cheatsheet"
+    echo "  cleanup    Print post-engagement cleanup checklist"
+    echo "  osint      Passive OSINT & reconnaissance"
+    echo "  map        Generate ASCII network topology map"
+    echo "  exam       Exam session manager (timer + auto-backup)"
+    echo
+    echo "Options:"
+    echo "  --proxy HOST:PORT   Route scans through SOCKS5 proxy (e.g. 127.0.0.1:1080)"
+    echo "                      Auto-switches Nmap to -sT -Pn mode (required for proxychains)"
     echo
     echo "Examples:"
     echo "  $0 10.10.10.10"
     echo "  $0 10.10.10.10 web"
+    echo "  $0 172.16.20.10 full --proxy 127.0.0.1:1080"
     echo "  $0 10.10.10.10 pivot"
     exit 1
 }
@@ -294,6 +311,20 @@ detect_and_run() {
         [[ -f "$MODULE_DIR/iis_enum.sh" ]] && run_module "iis_enum.sh"
     fi
 
+    # CMS Detection on all web ports
+    if [[ "$ports" =~ (^|,)(80|443|8000|8008|8080|8081|8443|8888|3000|5000)(,|$) ]]; then
+        if [[ -f "$MODULE_DIR/web/cms_detect.sh" ]]; then
+            chmod +x "$MODULE_DIR/web/cms_detect.sh"
+            for WEB_PORT in 80 443 8000 8008 8080 8081 8443; do
+                if [[ "$ports" =~ (^|,)${WEB_PORT}(,|$) ]]; then
+                    PROTO="http"
+                    [[ "$WEB_PORT" == "443" || "$WEB_PORT" == "8443" ]] && PROTO="https"
+                    "$MODULE_DIR/web/cms_detect.sh" "${PROTO}://${TARGET}:${WEB_PORT}" "$TARGET_DIR/03_web/cms_${WEB_PORT}"
+                fi
+            done
+        fi
+    fi
+
     # DevOps, Cloud & Orchestration (SaltStack 4505/4506, Docker 2375/2376, K8s 6443/10250, Elasticsearch 9200, MongoDB 27017)
     if [[ "$ports" =~ (^|,)(4505|4506|2375|2376|5601|6443|8443|9200|10250|10255|27017)(,|$) ]]; then
         if [[ -f "$MODULE_DIR/services/devops_enum.sh" ]]; then
@@ -391,13 +422,285 @@ run_cheatsheet() {
 }
 
 # ============================================================
+# MODE: CLEANUP CHECKLIST
+# ============================================================
+
+run_cleanup() {
+    local CYAN='\033[0;36m'; local YELLOW='\033[1;33m'; local RED='\033[0;31m'; local NC='\033[0m'
+    echo -e "${CYAN}"
+    echo "╔══════════════════════════════════════════════════════════╗"
+    echo "║        POST-ENGAGEMENT CLEANUP CHECKLIST                ║"
+    echo "╚══════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+    echo -e "${RED}[!] Run these ONLY on targets you are authorized to clean!${NC}"
+    echo
+    echo -e "${CYAN}━━━ LINUX TARGET CLEANUP ━━━${NC}"
+    echo "  # Remove uploaded files:"
+    echo "  rm -f /tmp/shell /tmp/*.sh /tmp/chisel /tmp/pspy64 /tmp/*.py"
+    echo "  rm -f /var/www/html/shell.php /var/www/html/*.php"
+    echo
+    echo "  # Clear bash history:"
+    echo "  history -c && history -w"
+    echo "  cat /dev/null > ~/.bash_history"
+    echo "  export HISTFILE=/dev/null"
+    echo
+    echo "  # Remove crontab backdoors:"
+    echo "  crontab -l | grep -v 'bash -i' | crontab -"
+    echo
+    echo "  # Remove SSH keys you injected:"
+    echo "  sed -i '/attacker@kali/d' ~/.ssh/authorized_keys"
+    echo "  sed -i '/attacker@kali/d' /root/.ssh/authorized_keys"
+    echo
+    echo "  # Remove SUID shells:"
+    echo "  rm -f /tmp/.bash /tmp/.systemd-priv"
+    echo
+    echo "  # Remove systemd service:"
+    echo "  systemctl stop <service> && systemctl disable <service>"
+    echo "  rm /etc/systemd/system/<service>.service"
+    echo "  systemctl daemon-reload"
+    echo
+    echo "  # Clear auth logs (careful - may alert defenders):"
+    echo "  echo > /var/log/auth.log"
+    echo "  echo > /var/log/syslog"
+    echo
+    echo -e "${CYAN}━━━ WINDOWS TARGET CLEANUP ━━━${NC}"
+    echo "  # Remove uploaded files:"
+    echo "  del /f /q C:\\Temp\\shell.exe"
+    echo "  del /f /q C:\\Temp\\chisel.exe"
+    echo "  del /f /q C:\\Temp\\winpeas.exe"
+    echo
+    echo "  # Remove scheduled task:"
+    echo "  schtasks /delete /tn <TaskName> /f"
+    echo
+    echo "  # Remove registry run key:"
+    echo "  reg delete HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run /v <Name> /f"
+    echo
+    echo "  # Remove service:"
+    echo "  sc stop <ServiceName> && sc delete <ServiceName>"
+    echo
+    echo "  # Clear event logs:"
+    echo "  wevtutil cl Security"
+    echo "  wevtutil cl System"
+    echo "  wevtutil cl Application"
+    echo
+    echo "  # Clear PowerShell history:"
+    echo "  Remove-Item \"\$env:APPDATA\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt\" -Force"
+    echo
+    echo -e "${CYAN}━━━ KALI CLEANUP ━━━${NC}"
+    echo "  # Kill all listeners:"
+    echo "  kill \$(lsof -t -i:4444) 2>/dev/null"
+    echo "  kill \$(lsof -t -i:1080) 2>/dev/null   # SOCKS proxy"
+    echo
+    echo "  # Remove chisel tunnel:"
+    echo "  pkill chisel"
+    echo
+    echo "  # Flush proxychains config:"
+    echo "  grep -v 'socks5' /etc/proxychains4.conf > /tmp/px.conf && mv /tmp/px.conf /etc/proxychains4.conf"
+    echo
+    echo "  # Archive and clean output dir:"
+    echo "  tar czf \${TARGET}_evidence_\$(date +%s).tar.gz output/\$TARGET/"
+    echo
+}
+
+# ============================================================
+# MODE: PERSIST REFERENCE
+# ============================================================
+
+run_persist() {
+    if [[ -f "$MODULE_DIR/privesc/persistence.sh" ]]; then
+        chmod +x "$MODULE_DIR/privesc/persistence.sh"
+        "$MODULE_DIR/privesc/persistence.sh" all
+    else
+        warn "modules/privesc/persistence.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: PASSWORD SPRAY
+# ============================================================
+
+run_spray() {
+    if [[ -f "$MODULE_DIR/exploits/password_spray.sh" ]]; then
+        chmod +x "$MODULE_DIR/exploits/password_spray.sh"
+        "$MODULE_DIR/exploits/password_spray.sh" "$TARGET" "${3:-ssh}"
+    else
+        warn "modules/exploits/password_spray.sh not found."
+    fi
+}
+
+# ============================================================
 # MAIN
 # ============================================================
+# MODE: EXAM SESSION MANAGER
+# ============================================================
+
+run_exam() {
+    local CYAN='\033[0;36m' GREEN='\033[0;32m' YELLOW='\033[1;33m' RED='\033[0;31m' NC='\033[0m'
+    local EXAM_HOURS="${3:-48}"
+    local EXAM_SECONDS=$((EXAM_HOURS * 3600))
+    local START_TIME=$(date +%s)
+    local END_TIME=$((START_TIME + EXAM_SECONDS))
+    local SESSION_LOG="$OUTPUT_BASE/$TARGET/00_exam_session.log"
+    local BACKUP_DIR="$OUTPUT_BASE/$TARGET/backups"
+
+    mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+
+    echo -e "${CYAN}"
+    echo "╔══════════════════════════════════════════════════════════╗"
+    echo "║            CPENT EXAM SESSION STARTED                   ║"
+    echo "╚══════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+    echo "Exam Duration : ${EXAM_HOURS} hours"
+    echo "Start Time    : $(date)"
+    echo "End Time      : $(date -d "@$END_TIME" 2>/dev/null || date -r "$END_TIME" 2>/dev/null || echo 'see countdown')"
+    echo "Session Log   : $SESSION_LOG"
+    echo
+
+    {
+        echo "=== CPENT EXAM SESSION LOG ==="
+        echo "Target   : $TARGET"
+        echo "Started  : $(date)"
+        echo "Duration : ${EXAM_HOURS}h"
+        echo "=========================="
+    } > "$SESSION_LOG"
+
+    echo -e "${YELLOW}[!] Auto-backup every 10 minutes to: $BACKUP_DIR${NC}"
+    echo -e "${YELLOW}[!] Press Ctrl+C to stop the timer (won't stop scans).${NC}"
+    echo
+
+    # Exam checklist
+    echo -e "${CYAN}=== CPENT EXAM CHECKLIST ===${NC}"
+    echo "  [ ] VPN connected (check: ip addr show tun0)"
+    echo "  [ ] install_deps.sh run"
+    echo "  [ ] Target IP confirmed"
+    echo "  [ ] Screenshot tools ready (gowitness/scrot)"
+    echo "  [ ] Listener ready: nc -lvnp 4444"
+    echo "  [ ] Proof location known: /root/proof.txt"
+    echo
+
+    # Countdown timer with auto-backup
+    while true; do
+        NOW=$(date +%s)
+        REMAINING=$((END_TIME - NOW))
+        [[ $REMAINING -le 0 ]] && break
+
+        HH=$((REMAINING / 3600))
+        MM=$(( (REMAINING % 3600) / 60 ))
+        SS=$((REMAINING % 60))
+
+        printf "\r${CYAN}[EXAM TIMER]${NC} Time remaining: %02d:%02d:%02d | Backup: %s" \
+            "$HH" "$MM" "$SS" "$(ls -t $BACKUP_DIR/*.tar.gz 2>/dev/null | head -n1 | xargs basename 2>/dev/null || echo 'none')"
+
+        # Auto-backup every 10 minutes
+        ELAPSED=$((NOW - START_TIME))
+        if [[ $((ELAPSED % 600)) -lt 2 && $ELAPSED -gt 5 ]]; then
+            BACKUP_NAME="backup_${TARGET//./}_$(date +%H%M).tar.gz"
+            tar czf "$BACKUP_DIR/$BACKUP_NAME" \
+                "$OUTPUT_BASE/$TARGET/" 2>/dev/null && \
+            echo " → Backed up: $BACKUP_NAME" >> "$SESSION_LOG" || true
+        fi
+
+        # Warn at 2h, 1h, 30min, 10min
+        for WARN_AT in 7200 3600 1800 600; do
+            if [[ $REMAINING -eq $WARN_AT ]]; then
+                echo
+                echo -e "${RED}[!!!] ${HH}h ${MM}m REMAINING IN EXAM!${NC}"
+                echo "  Checkpoint: Have you collected proof.txt from all targets?"
+            fi
+        done
+
+        sleep 2
+    done
+
+    echo
+    echo -e "${RED}[!!!] EXAM TIME EXPIRED!${NC}"
+    echo "  Final backup running..."
+    tar czf "$BACKUP_DIR/FINAL_BACKUP_$(date +%H%M).tar.gz" \
+        "$OUTPUT_BASE/$TARGET/" 2>/dev/null || true
+    echo "  $(date)" >> "$SESSION_LOG"
+    echo "=== EXAM ENDED ==" >> "$SESSION_LOG"
+}
+
+# ============================================================
+# MODE: OSINT
+# ============================================================
+
+run_osint() {
+    if [[ -f "$MODULE_DIR/recon/osint.sh" ]]; then
+        chmod +x "$MODULE_DIR/recon/osint.sh"
+        "$MODULE_DIR/recon/osint.sh" "$TARGET" "$TARGET_DIR/01_recon/osint"
+    else
+        warn "modules/recon/osint.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: NETWORK MAP
+# ============================================================
+
+run_network_map() {
+    if [[ -f "$MODULE_DIR/reporting/network_map.sh" ]]; then
+        chmod +x "$MODULE_DIR/reporting/network_map.sh"
+        "$MODULE_DIR/reporting/network_map.sh" "$OUTPUT_BASE"
+    else
+        warn "modules/reporting/network_map.sh not found."
+    fi
+}
+
+# ============================================================
+
+run_privesc() {
+    echo
+    echo -e "${CYAN}=== LINUX PRIVILEGE ESCALATION ===${NC}"
+    if [[ -f "$MODULE_DIR/privesc/linux_privesc.sh" ]]; then
+        chmod +x "$MODULE_DIR/privesc/linux_privesc.sh"
+        "$MODULE_DIR/privesc/linux_privesc.sh"
+    else
+        warn "modules/privesc/linux_privesc.sh not found."
+    fi
+    echo
+    echo -e "${CYAN}=== WINDOWS PRIVILEGE ESCALATION ===${NC}"
+    if [[ -f "$MODULE_DIR/privesc/windows_privesc.sh" ]]; then
+        chmod +x "$MODULE_DIR/privesc/windows_privesc.sh"
+        "$MODULE_DIR/privesc/windows_privesc.sh"
+    else
+        warn "modules/privesc/windows_privesc.sh not found."
+    fi
+}
 
 main() {
     [[ $# -ge 1 ]] || usage
     TARGET="$1"
     MODE="${2:-full}"
+
+    # Parse --proxy flag from any argument position
+    for arg in "$@"; do
+        if [[ "$arg" == --proxy=* ]]; then
+            PROXY_ADDR="${arg#--proxy=}"
+            PROXY_HOST="${PROXY_ADDR%%:*}"
+            PROXY_PORT="${PROXY_ADDR##*:}"
+            PROXY_MODE=true
+        elif [[ "$arg" == --proxy && -n "${3:-}" ]]; then
+            PROXY_ADDR="$3"
+            PROXY_HOST="${PROXY_ADDR%%:*}"
+            PROXY_PORT="${PROXY_ADDR##*:}"
+            PROXY_MODE=true
+        fi
+    done
+
+    # Strip --proxy argument from MODE if accidentally passed
+    [[ "$MODE" == --proxy* ]] && MODE="full"
+
+    if [[ "$PROXY_MODE" == true ]]; then
+        warn "PROXY MODE ACTIVE: $PROXY_HOST:$PROXY_PORT"
+        warn "Nmap will use -sT -Pn (TCP connect, no ping) for proxychains compatibility"
+        export PROXYCHAINS_SOCKS5_HOST="$PROXY_HOST"
+        export PROXYCHAINS_SOCKS5_PORT="$PROXY_PORT"
+        # Add proxy-safe wrapper around run_nmap calls
+        NMAP_PROXY_FLAGS="-sT -Pn"
+        warn "Route scans via: proxychains4 -q nmap $NMAP_PROXY_FLAGS $TARGET"
+        echo
+    fi
 
     # Non-target modes
     if [[ "$MODE" == "pivot" ]]; then
@@ -410,6 +713,43 @@ main() {
         exit 0
     fi
 
+    if [[ "$MODE" == "privesc" ]]; then
+        run_privesc
+        exit 0
+    fi
+
+    if [[ "$MODE" == "persist" ]]; then
+        run_persist
+        exit 0
+    fi
+
+    if [[ "$MODE" == "cleanup" ]]; then
+        run_cleanup
+        exit 0
+    fi
+
+    if [[ "$MODE" == "spray" ]]; then
+        run_spray "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "osint" ]]; then
+        validate_target; setup_output
+        run_osint
+        exit 0
+    fi
+
+    if [[ "$MODE" == "map" ]]; then
+        run_network_map
+        exit 0
+    fi
+
+    if [[ "$MODE" == "exam" ]]; then
+        validate_target; setup_output
+        run_exam "$@"
+        exit 0
+    fi
+
     validate_target
     setup_output
     banner
@@ -419,12 +759,21 @@ main() {
         full)
             run_recon
             run_nmap
-            run_udp
+            # Run UDP in background while TCP enumeration proceeds
+            log "Starting UDP scan in background (parallel)..."
+            ( run_udp > "$TARGET_DIR/12_other/udp_bg.log" 2>&1 ) &
+            UDP_BG_PID=$!
             if [[ -n "${OPEN_PORTS:-}" ]]; then
                 detect_and_run "$OPEN_PORTS"
             fi
             run_vuln
             generate_findings
+            # Wait for UDP background scan to finish
+            if [[ -n "${UDP_BG_PID:-}" ]]; then
+                log "Waiting for background UDP scan (PID $UDP_BG_PID) to complete..."
+                wait "$UDP_BG_PID" 2>/dev/null || true
+                ok "UDP background scan completed."
+            fi
             generate_summary
             ;;
         recon)
@@ -484,8 +833,10 @@ main() {
     ok "Automatic enumeration completed."
     ok "Results: $TARGET_DIR"
     echo
+    info "TIP: Run './cpent.sh <IP> privesc'     for PrivEsc commands"
     info "TIP: Run './modules/cheatsheet.sh pivot' for pivoting reference"
     info "TIP: Run './modules/ad/ad_attack_helper.sh' for AD attack commands"
+    info "TIP: Proxy mode: './cpent.sh <IP> full --proxy 127.0.0.1:1080'"
 }
 
 main "$@"

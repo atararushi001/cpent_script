@@ -131,7 +131,7 @@ for URL in "${URLS[@]}"; do
     curl -k -sS \
         -L \
         -o /dev/null \
-        -w "URL: %{url_effective}\nHTTP: %{http_code}\nServer: %{remote_server}\nContent-Type: %{content_type}\n" \
+        -w "URL: %{url_effective}\nHTTP: %{http_code}\nContent-Type: %{content_type}\nRedirect: %{redirect_url}\n" \
         --max-time 15 \
         "$URL" \
         > "$WEB_DIR/${SAFE_NAME}_response_info.txt" 2>&1

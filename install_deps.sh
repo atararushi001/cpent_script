@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+
+# ============================================================
+# CPENT Toolkit - Dependency Installer
+#
+# Usage:
+#   ./install_deps.sh           # Check & install all tools
+#   ./install_deps.sh check     # Only check, don't install
+#   ./install_deps.sh download  # Only download binaries (no apt)
+#
+# Authorized lab/assessment environments only (Kali Linux).
+# ============================================================
+
+set -u
+
+MODE="${1:-install}"
+
+CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
+
+ok()      { echo -e "${GREEN}[✓]${NC} $1"; }
+warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
+info()    { echo -e "${BLUE}[*]${NC} $1"; }
+missing() { echo -e "${RED}[✗]${NC} $1 — MISSING"; }
+label()   { echo -e "\n${CYAN}━━━ $1 ━━━${NC}"; }
+
+MISSING_COUNT=0
+INSTALLED_COUNT=0
+
+echo -e "${CYAN}"
+echo "╔══════════════════════════════════════════════════════════╗"
+echo "║        CPENT TOOLKIT DEPENDENCY CHECKER & INSTALLER      ║"
+echo "╚══════════════════════════════════════════════════════════╝"
+echo -e "${NC}"
+echo "Mode: $MODE"
+echo
+
+check_tool() {
+    local name="$1"
+    if command -v "$name" >/dev/null 2>&1; then
+        ok "$name ($(command -v "$name"))"
+        INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
+        return 0
+    else
+        missing "$name"
+        MISSING_COUNT=$((MISSING_COUNT + 1))
+        return 1
+    fi
+}
+
+apt_install() {
+    local pkg="$1"
+    if [[ "$MODE" == "install" ]]; then
+        info "Installing $pkg..."
+        sudo apt-get install -y "$pkg" >/dev/null 2>&1 && ok "Installed: $pkg" || warn "Failed to install: $pkg"
+    fi
+}
+
+pip_install() {
+    local pkg="$1"
+    if [[ "$MODE" == "install" ]]; then
+        info "pip3 install $pkg..."
+        pip3 install "$pkg" --quiet 2>/dev/null && ok "pip3: $pkg" || warn "Failed: pip3 install $pkg"
+    fi
+}
+
+# ─────────────────────────────────────────────
+# Core Scanning Tools
+# ─────────────────────────────────────────────
+label "CORE SCANNING & ENUMERATION"
+check_tool nmap          || apt_install nmap
+check_tool masscan       || apt_install masscan
+check_tool netcat-openbsd 2>/dev/null; check_tool nc || apt_install netcat-openbsd
+check_tool curl          || apt_install curl
+check_tool wget          || apt_install wget
+check_tool whois         || apt_install whois
+check_tool dig           || apt_install dnsutils
+check_tool nslookup      || apt_install dnsutils
+
+# ─────────────────────────────────────────────
+# Web Exploitation Tools
+# ─────────────────────────────────────────────
+label "WEB EXPLOITATION"
+check_tool gobuster      || apt_install gobuster
+check_tool ffuf          || apt_install ffuf
+check_tool nikto         || apt_install nikto
+check_tool whatweb       || apt_install whatweb
+check_tool wpscan        || apt_install wpscan
+check_tool sqlmap        || apt_install sqlmap
+check_tool burpsuite 2>/dev/null || warn "BurpSuite: manual install from portswigger.net"
+
+# ─────────────────────────────────────────────
+# SMB / AD Tools
+# ─────────────────────────────────────────────
+label "SMB / ACTIVE DIRECTORY"
+check_tool smbclient     || apt_install smbclient
+check_tool enum4linux    || apt_install enum4linux
+check_tool enum4linux-ng || apt_install enum4linux-ng
+check_tool rpcclient     || apt_install smbclient
+check_tool crackmapexec  || apt_install crackmapexec
+check_tool evil-winrm    || gem install evil-winrm 2>/dev/null
+check_tool bloodhound    || apt_install bloodhound
+check_tool neo4j         || apt_install neo4j
+
+# ─────────────────────────────────────────────
+# Impacket Suite
+# ─────────────────────────────────────────────
+label "IMPACKET SUITE"
+for tool in impacket-secretsdump impacket-GetUserSPNs impacket-GetNPUsers \
+            impacket-psexec impacket-wmiexec impacket-smbexec impacket-ticketer; do
+    check_tool "$tool" || true
+done
+if ! command -v impacket-secretsdump >/dev/null 2>&1; then
+    warn "Impacket missing. Install:"
+    echo "  pip3 install impacket"
+    echo "  # or: sudo apt install python3-impacket impacket-scripts"
+    [[ "$MODE" == "install" ]] && pip_install impacket
+fi
+
+# ─────────────────────────────────────────────
+# Password Attacks
+# ─────────────────────────────────────────────
+label "PASSWORD ATTACKS"
+check_tool hashcat       || apt_install hashcat
+check_tool john          || apt_install john
+check_tool hydra         || apt_install hydra
+check_tool medusa        || apt_install medusa
+check_tool crunch        || apt_install crunch
+
+# ─────────────────────────────────────────────
+# Exploitation Frameworks
+# ─────────────────────────────────────────────
+label "EXPLOITATION FRAMEWORKS"
+check_tool msfconsole    || warn "Metasploit: curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb | sudo sh"
+check_tool searchsploit  || apt_install exploitdb
+
+# ─────────────────────────────────────────────
+# Pivoting Tools
+# ─────────────────────────────────────────────
+label "PIVOTING & TUNNELING"
+check_tool chisel        || {
+    if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
+        info "Downloading Chisel..."
+        CHISEL_URL="https://github.com/jpillora/chisel/releases/latest/download/chisel_linux_amd64.gz"
+        wget -q "$CHISEL_URL" -O /tmp/chisel.gz 2>/dev/null && \
+        gunzip /tmp/chisel.gz && mv /tmp/chisel /usr/local/bin/chisel && \
+        chmod +x /usr/local/bin/chisel && ok "chisel installed to /usr/local/bin/chisel" || \
+        warn "chisel download failed. Get from: https://github.com/jpillora/chisel/releases"
+    fi
+}
+check_tool proxychains4  || apt_install proxychains4
+check_tool socat         || apt_install socat
+check_tool sshuttle      || apt_install sshuttle
+check_tool plink         || warn "plink: download PuTTY suite from putty.org"
+
+# ─────────────────────────────────────────────
+# Binary / BOF Tools
+# ─────────────────────────────────────────────
+label "BINARY EXPLOITATION"
+check_tool gdb           || apt_install gdb
+check_tool gdbserver     || apt_install gdb
+check_tool checksec      || apt_install checksec
+check_tool ROPgadget     || pip_install ROPgadget
+check_tool objdump       || apt_install binutils
+check_tool readelf       || apt_install binutils
+check_tool strings       || apt_install binutils
+check_tool pwntools      2>/dev/null || pip_install pwntools
+
+# ─────────────────────────────────────────────
+# IoT / Firmware Tools
+# ─────────────────────────────────────────────
+label "IOT & FIRMWARE"
+check_tool binwalk       || apt_install binwalk
+check_tool firmwalker    || warn "firmwalker: git clone https://github.com/craigz28/firmwalker"
+check_tool mosquitto_sub || apt_install mosquitto-clients
+check_tool snmpwalk      || apt_install snmp
+
+# ─────────────────────────────────────────────
+# PrivEsc Tools to Download
+# ─────────────────────────────────────────────
+label "PRIVESC TOOLS (Download)"
+
+TOOLS_DIR="${HOME}/tools/privesc"
+mkdir -p "$TOOLS_DIR"
+
+download_if_missing() {
+    local name="$1" url="$2" dest="$3"
+    if [[ ! -f "$dest" ]]; then
+        if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
+            info "Downloading $name..."
+            wget -q "$url" -O "$dest" 2>/dev/null && chmod +x "$dest" && ok "$name → $dest" || warn "Failed: $name"
+        else
+            missing "$name (run with 'install' or 'download' to get)"
+        fi
+    else
+        ok "$name already at: $dest"
+    fi
+}
+
+download_if_missing "LinPEAS" \
+    "https://github.com/carlospolop/PEASS-ng/releases/latest/download/linpeas.sh" \
+    "$TOOLS_DIR/linpeas.sh"
+
+download_if_missing "WinPEAS.exe" \
+    "https://github.com/carlospolop/PEASS-ng/releases/latest/download/winPEASx64.exe" \
+    "$TOOLS_DIR/winPEASx64.exe"
+
+download_if_missing "pspy64" \
+    "https://github.com/DominicBreuker/pspy/releases/latest/download/pspy64" \
+    "$TOOLS_DIR/pspy64"
+
+download_if_missing "PrintSpoofer64.exe" \
+    "https://github.com/itm4n/PrintSpoofer/releases/latest/download/PrintSpoofer64.exe" \
+    "$TOOLS_DIR/PrintSpoofer64.exe"
+
+download_if_missing "GodPotato.exe" \
+    "https://github.com/BeichenDream/GodPotato/releases/latest/download/GodPotato-NET4.exe" \
+    "$TOOLS_DIR/GodPotato-NET4.exe"
+
+# ─────────────────────────────────────────────
+# Wordlists Check
+# ─────────────────────────────────────────────
+label "WORDLISTS"
+WORDLISTS=(
+    "/usr/share/wordlists/rockyou.txt"
+    "/usr/share/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt"
+    "/usr/share/seclists/Discovery/Web-Content/common.txt"
+    "/usr/share/seclists/Passwords/Common-Credentials/10-million-password-list-top-1000.txt"
+    "/usr/share/seclists/Usernames/Names/names.txt"
+)
+
+SECLISTS_MISSING=false
+for wl in "${WORDLISTS[@]}"; do
+    if [[ -f "$wl" ]]; then
+        ok "$wl"
+    else
+        missing "$wl"
+        SECLISTS_MISSING=true
+    fi
+done
+
+if [[ "$SECLISTS_MISSING" == true && "$MODE" == "install" ]]; then
+    info "Installing SecLists..."
+    sudo apt-get install -y seclists >/dev/null 2>&1
+    [[ -f "/usr/share/wordlists/rockyou.txt.gz" ]] && \
+        sudo gunzip /usr/share/wordlists/rockyou.txt.gz 2>/dev/null || true
+fi
+
+# ─────────────────────────────────────────────
+# Summary
+# ─────────────────────────────────────────────
+echo
+echo "============================================================"
+echo "                DEPENDENCY CHECK SUMMARY"
+echo "============================================================"
+echo "Mode           : $MODE"
+echo "Installed/OK   : $INSTALLED_COUNT"
+echo "Missing        : $MISSING_COUNT"
+if [[ "$MISSING_COUNT" -gt 0 ]]; then
+    warn "Run '$0 install' to install all missing tools."
+else
+    ok "All dependencies satisfied!"
+fi
+echo "PrivEsc tools  : $TOOLS_DIR"
+echo "============================================================"

@@ -101,7 +101,29 @@ EXPECTED=(
     exploits/file_transfer.sh
     web/wordpress_attack.sh
     web/sqli_helper.sh
+    web/lfi_tester.sh
+    web/upload_tester.sh
+    web/jwt_helper.sh
+    web/cms_detect.sh
+    web/xxe_tester.sh
+    web/web_fuzzer.sh
     services/devops_enum.sh
+    exploits/av_evasion.sh
+    exploits/password_spray.sh
+    exploits/postex_enum.sh
+    binary/shellcode_gen.sh
+    privesc/linux_privesc.sh
+    privesc/windows_privesc.sh
+    privesc/cron_monitor.sh
+    privesc/persistence.sh
+    network/port_forward_auto.sh
+    reporting/proof_collector.sh
+    reporting/hash_crack.sh
+    reporting/network_map.sh
+    reporting/web_screenshot.sh
+    recon/osint.sh
+    recon/custom_wordlist.sh
+    ad/ad_full_attack.sh
 )
 
 log "Checking expected modules across 5 CPENT ranges & pivoting..."

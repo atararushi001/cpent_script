@@ -60,18 +60,40 @@ pip_install() {
     local pkg="$1"
     if [[ "$MODE" == "install" ]]; then
         info "pip3 install $pkg..."
-        if pip3 install "$pkg" --quiet 2>/dev/null; then
+        local errlog; errlog="$(mktemp)"
+        if pip3 install "$pkg" --quiet >"$errlog" 2>&1; then
             ok "pip3: $pkg"
-        elif pip3 install "$pkg" --quiet --break-system-packages 2>/dev/null; then
+        elif pip3 install "$pkg" --quiet --break-system-packages >"$errlog" 2>&1; then
             ok "pip3 (--break-system-packages): $pkg"
-        elif command -v pipx >/dev/null 2>&1 && pipx install "$pkg" 2>/dev/null; then
+        elif command -v pipx >/dev/null 2>&1 && pipx install "$pkg" >"$errlog" 2>&1; then
             ok "pipx: $pkg"
         else
             warn "Failed: pip3 install $pkg"
-            echo "    Kali/Debian blocks bare pip3 installs (PEP 668). Try:"
+            echo "    Kali/Debian blocks bare pip3 installs (PEP 668). Try manually:"
             echo "      pip3 install $pkg --break-system-packages"
             echo "      # or: pipx install $pkg"
+            if [[ -s "$errlog" ]]; then
+                echo "    Last error (tail):"
+                tail -n 5 "$errlog" | sed 's/^/      /'
+            fi
         fi
+        rm -f "$errlog"
+    fi
+}
+
+# Checks a Python library via `import`, since libraries like pwntools have
+# no matching command-line binary and `command -v pwntools` would always
+# report missing even when the library is correctly installed.
+check_python_lib() {
+    local display="$1" mod="$2"
+    if python3 -c "import $mod" >/dev/null 2>&1; then
+        ok "$display (python3 import '$mod')"
+        INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
+        return 0
+    else
+        missing "$display"
+        MISSING_COUNT=$((MISSING_COUNT + 1))
+        return 1
     fi
 }
 
@@ -195,29 +217,39 @@ check_tool ROPgadget     || pip_install ROPgadget
 check_tool objdump       || apt_install binutils
 check_tool readelf       || apt_install binutils
 check_tool strings       || apt_install binutils
-check_tool pwntools      2>/dev/null || pip_install pwntools
+check_python_lib pwntools pwn || {
+    # Kali ships a prebuilt python3-pwntools apt package - more reliable
+    # than pip here, since pwntools' C-extension deps (unicorn, capstone)
+    # can fail to build from source against newer Python versions.
+    apt_install python3-pwntools
+    python3 -c "import pwn" >/dev/null 2>&1 || pip_install pwntools
+}
 
 # ─────────────────────────────────────────────
 # IoT / Firmware Tools
 # ─────────────────────────────────────────────
 label "IOT & FIRMWARE"
 check_tool binwalk       || apt_install binwalk
-check_tool firmwalker    || {
+FW_DIR="${HOME}/tools/firmwalker"
+if command -v firmwalker >/dev/null 2>&1; then
+    ok "firmwalker ($(command -v firmwalker))"
+    INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
+elif [[ -d "$FW_DIR" ]]; then
+    ok "firmwalker already at: $FW_DIR"
+    INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
+else
+    missing "firmwalker"
+    MISSING_COUNT=$((MISSING_COUNT + 1))
     if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
-        FW_DIR="${HOME}/tools/firmwalker"
-        if [[ -d "$FW_DIR" ]]; then
-            ok "firmwalker already at: $FW_DIR"
-        else
-            info "Cloning firmwalker..."
-            git clone -q https://github.com/craigz28/firmwalker "$FW_DIR" 2>/dev/null && \
-                chmod +x "$FW_DIR"/firmwalker.sh 2>/dev/null && \
-                ok "firmwalker → $FW_DIR/firmwalker.sh" || \
-                warn "firmwalker clone failed. Get from: https://github.com/craigz28/firmwalker"
-        fi
+        info "Cloning firmwalker..."
+        git clone -q https://github.com/craigz28/firmwalker "$FW_DIR" 2>/dev/null && \
+            chmod +x "$FW_DIR"/firmwalker.sh 2>/dev/null && \
+            ok "firmwalker → $FW_DIR/firmwalker.sh" || \
+            warn "firmwalker clone failed. Get from: https://github.com/craigz28/firmwalker"
     else
         warn "firmwalker: git clone https://github.com/craigz28/firmwalker"
     fi
-}
+fi
 check_tool mosquitto_sub || apt_install mosquitto-clients
 check_tool snmpwalk      || apt_install snmp
 
@@ -298,13 +330,27 @@ if [[ "$SECLISTS_MISSING" == true && "$MODE" == "install" ]]; then
     sudo apt-get install -y seclists >/dev/null 2>&1
     [[ -f "/usr/share/wordlists/rockyou.txt.gz" ]] && \
         sudo gunzip /usr/share/wordlists/rockyou.txt.gz 2>/dev/null || true
+
+    # The Kali seclists package populates /usr/share/seclists via a
+    # postinst download step that can fail/truncate silently under
+    # apt-get's suppressed output above. A handful of files (some present,
+    # some missing) usually means that step didn't fully complete, not
+    # that upstream renamed a file that has existed unchanged for years.
+    SECLISTS_FILE_COUNT=$(find /usr/share/seclists -type f 2>/dev/null | wc -l)
+    if [[ "$SECLISTS_FILE_COUNT" -lt 100 ]]; then
+        warn "/usr/share/seclists only has $SECLISTS_FILE_COUNT files - the apt"
+        warn "package's post-install download likely failed/truncated silently."
+        warn "For the full, reliable wordlist set, replace it with a direct clone:"
+        echo "    sudo rm -rf /usr/share/seclists"
+        echo "    sudo git clone --depth 1 https://github.com/danielmiessler/SecLists /usr/share/seclists"
+    fi
 fi
 
 if [[ "$SECLISTS_MISSING" == true ]]; then
-    warn "Some wordlist filenames above may have been renamed/reorganized"
-    warn "upstream in a newer SecLists release. If /usr/share/seclists"
-    warn "exists, locate the current equivalent instead of assuming it's"
-    warn "absent, e.g.:"
+    warn "Some wordlist filenames above may also have been renamed/reorganized"
+    warn "upstream in a newer SecLists release. If /usr/share/seclists exists"
+    warn "and has substantial content, locate the current equivalent instead"
+    warn "of assuming it's absent, e.g.:"
     echo "    find /usr/share/seclists -iname '*medium*'"
     echo "    find /usr/share/seclists -iname '*top-1000*' -o -iname '*most_used*'"
 fi

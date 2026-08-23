@@ -1,0 +1,13 @@
+# Force LF line endings on checkout for every platform, regardless of a
+# client's core.autocrlf setting. This toolkit's shell/PowerShell scripts
+# are run on Kali Linux - a CRLF checkout breaks the shebang line
+# (`env: 'bash\r': No such file or directory`).
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.ps1  text eol=lf
+*.md   text eol=lf
+
+*.pdf  binary
+*.exe  binary
+*.zip  binary

@@ -150,6 +150,11 @@ EXPECTED=(
     web/nosqli_tester.sh
     ad/ad_shadow_credentials.sh
     web/oauth_tester.sh
+    recon/ai_pentest_helper.sh
+    network/perimeter_evasion.sh
+    web/business_logic_tester.sh
+    reporting/roe_template.sh
+    ad/adrecon_powerview_helper.sh
 )
 
 log "Checking expected modules across 5 CPENT ranges & pivoting..."

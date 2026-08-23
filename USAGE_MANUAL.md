@@ -16,7 +16,7 @@
 11. [Post-Exploitation, Privilege Escalation & Persistence](#11-post-exploitation-privilege-escalation--persistence)
 12. [Evidence Management, Proof Collection & Reporting](#12-evidence-management-proof-collection--reporting)
 13. [Exam Day Strategy & Time-Management Playbook](#13-exam-day-strategy--time-management-playbook)
-14. [Full Module Quick-Reference Table (98 Modules)](#14-full-module-quick-reference-table-98-modules)
+14. [Full Module Quick-Reference Table (103 Modules)](#14-full-module-quick-reference-table-103-modules)
 
 ---
 
@@ -61,7 +61,7 @@ sudo ./install_deps.sh install
 ```
 
 ### 2.2 Verifying Integrity
-Verify that all 98 modules are intact and have zero bash syntax errors:
+Verify that all 103 modules are intact and have zero bash syntax errors:
 ```bash
 ./validate_toolkit.sh .
 ```
@@ -212,6 +212,13 @@ The toolkit contains **39 specialized web modules** covering modern and legacy w
 ./modules/web/nosqli_tester.sh http://10.10.10.10/login username
 ```
 
+### 5.9 Business Logic, Session Management & API Rate-Limiting
+```bash
+# Session cookie flag/entropy audit, rate-limit probe, workflow-tampering check, and a
+# manual business-logic checklist (workflow skipping, race conditions, trust boundaries)
+./modules/web/business_logic_tester.sh "http://10.10.10.10/api/checkout" "Cookie: session=abc123" 40
+```
+
 ---
 
 ## 6. Range 3: Active Directory Domain Dominance
@@ -261,6 +268,14 @@ Coerce authentication from Domain Controllers / file servers for NTLM relaying:
 ```bash
 # PetitPotam, PrinterBug, ShadowCoerce, DFSCoerce:
 ./modules/network/coercion_helper.sh 10.10.10.5 192.168.45.178 corp.local lowuser 'Pass123'
+```
+
+### 6.5 ADRecon & PowerView (Low-Privilege AD Enumeration)
+```bash
+# ADRecon full-domain snapshot commands, PowerView ACL/delegation-abuse queries,
+# and Kali-only equivalents (impacket/bloodhound-python/ldapdomaindump) when no
+# PowerShell foothold is available:
+./modules/ad/adrecon_powerview_helper.sh all
 ```
 
 ---
@@ -322,6 +337,13 @@ chisel server -p 8000 --reverse
 ---
 
 ## 8. Range 5: Binary Exploitation, BOF & ROP
+
+### 8.0 Fuzzing Methodology
+```bash
+# Python socket fuzzer template, boofuzz block-based session, SPIKE, and AFL++ commands
+# for finding the crash before offset/badchar work begins:
+./modules/binary/bof_helper.sh fuzz
+```
 
 ### 8.1 32-Bit Buffer Overflow Workflow
 ```bash
@@ -403,6 +425,14 @@ sudo ./modules/network/mitm_helper.sh eth0 bettercap
 ./modules/network/ipv6_enum.sh eth0
 ```
 
+### 10.4 Perimeter Defense Evasion (Firewall / IDS / Router / Switch)
+```bash
+# Firewall rule inference & bypass, IDS/IPS evasion (decoys, timing, idle scan),
+# router security (SNMP, FHRP/HSRP/VRRP spoofing), switch security (VLAN hopping,
+# DTP/STP abuse, CAM overflow) — covers all 4 subtopics of CPENT blueprint Domain 4:
+./modules/network/perimeter_evasion.sh all
+```
+
 ---
 
 ## 11. Post-Exploitation, Privilege Escalation & Persistence
@@ -466,6 +496,22 @@ Never lose points due to missing flag timestamps or screenshots:
 ./modules/reporting/web_screenshot.sh ./output
 ```
 
+### 12.4 Rules of Engagement & Scope-Creep Template
+```bash
+# Generates a fillable ROE draft (RFP elements, permitted techniques, legal/regulatory
+# notes, post-engagement obligations) and a scope-creep escalation checklist:
+./modules/reporting/roe_template.sh ./output/10.10.10.10 "Client Engagement Name"
+```
+
+### 12.5 AI-Assisted Testing & Reporting
+```bash
+# Copy-paste LLM prompt templates for recon triage, AD attack-path reasoning,
+# web/API analysis, binary/fuzzing crash triage, and report drafting — plus a
+# data-handling risk/governance checklist (never paste live creds/hostnames into
+# a hosted model without engagement authorization):
+./modules/recon/ai_pentest_helper.sh all
+```
+
 ---
 
 ## 13. Exam Day Strategy & Time-Management Playbook
@@ -473,7 +519,8 @@ Never lose points due to missing flag timestamps or screenshots:
 ### Phase 1: Exam Initiation (Minute 0–15)
 1. Connect to CPENT VPN and verify connectivity (`ip a show tun0`).
 2. Run `./install_deps.sh check` to confirm tool dependencies.
-3. Start the exam monitor daemon:
+3. Draft the Rules of Engagement / confirm scope: `./modules/reporting/roe_template.sh ./output/<IP> "Exam Range"`.
+4. Start the exam monitor daemon:
    ```bash
    ./cpent.sh 192.168.181.62 exam 48
    ```
@@ -509,14 +556,15 @@ Never lose points due to missing flag timestamps or screenshots:
 
 ---
 
-## 14. Full Module Quick-Reference Table (98 Modules)
+## 14. Full Module Quick-Reference Table (103 Modules)
 
 | Category | Script Path | Primary Function |
 |---|---|---|
 | **Core** | [`cpent.sh`](file:///c:/project/scripts/cpent.sh) | Central CLI orchestrator and workflow dispatcher |
 | **Core** | [`install_deps.sh`](file:///c:/project/scripts/install_deps.sh) | Automated tool, library, and binary dependency installer |
-| **Core** | [`validate_toolkit.sh`](file:///c:/project/scripts/validate_toolkit.sh) | 98-module syntax and integrity verification test suite |
+| **Core** | [`validate_toolkit.sh`](file:///c:/project/scripts/validate_toolkit.sh) | 103-module syntax and integrity verification test suite |
 | **Active Directory** | `modules/ad/ad_full_attack.sh` | Automated 8-phase Active Directory exploitation chain |
+| **Active Directory** | `modules/ad/adrecon_powerview_helper.sh` | ADRecon full-domain snapshot & PowerView ACL/delegation query reference |
 | **Active Directory** | `modules/ad/adcs_audit.sh` | AD Certificate Services audit & exploitation (Certipy / ESC1-ESC13) |
 | **Active Directory** | `modules/ad/ad_shadow_credentials.sh` | Shadow Credentials injection via PyWhiskey & PKINITtools |
 | **Active Directory** | `modules/ad/ad_attack_helper.sh` | Interactive Kerberoast, AS-REP roast, and DCSync wizard |
@@ -554,7 +602,9 @@ Never lose points due to missing flag timestamps or screenshots:
 | **Web** | `modules/web/web_headers.sh` | HTTP security header analysis and cookie flag auditor |
 | **Web** | `modules/web/web_crawl.sh` | Web spider and link discovery crawler |
 | **Web** | `modules/web/web_api.sh` | API endpoint discovery and brute-forcer |
+| **Web** | `modules/web/business_logic_tester.sh` | Session cookie/entropy audit, API rate-limit probe & business-logic checklist |
 | **Pivoting & Network** | `modules/network/ligolo_helper.sh` | Ligolo-ng modern TUN-interface pivoting wizard |
+| **Pivoting & Network** | `modules/network/perimeter_evasion.sh` | Firewall/IDS evasion + router/switch security eval (VLAN hop, STP, FHRP spoof) |
 | **Pivoting & Network** | `modules/network/port_forward_auto.sh`| Interactive SSH, Chisel, Socat, and Netsh command generator |
 | **Pivoting & Network** | `modules/network/chisel_helper.sh` | Chisel client/server reverse SOCKS5 proxy setup helper |
 | **Pivoting & Network** | `modules/network/coercion_helper.sh` | Auth coercion engine (PetitPotam, PrinterBug, ShadowCoerce) |
@@ -569,7 +619,7 @@ Never lose points due to missing flag timestamps or screenshots:
 | **IoT, OT & SCADA** | `modules/iot/scada_enum.sh` | OT/ICS & SCADA scanner (Modbus, Siemens S7, BACnet, EtherNet/IP) |
 | **IoT, OT & SCADA** | `modules/iot/iot_enum.sh` | IoT smart device scanner (MQTT, UPnP, CoAP, RTSP) |
 | **IoT, OT & SCADA** | `modules/iot/firmware_analysis.sh` | Binwalk firmware unpacking, hash cracking, and secret extractor |
-| **Binary Exploitation**| `modules/binary/bof_helper.sh` | 5-step buffer overflow workflow and mona.py debugging assistant |
+| **Binary Exploitation**| `modules/binary/bof_helper.sh` | Fuzzing methodology (boofuzz/SPIKE/AFL++) + 5-step BOF workflow & mona.py assistant |
 | **Binary Exploitation**| `modules/binary/shellcode_gen.sh` | Architecture-specific bad-character-free shellcode generator |
 | **Binary Exploitation**| `modules/binary/rop_builder.sh` | ROP chain builder, gadget harvester, and ret2libc pwntools script |
 | **Exploits & Payloads**| `modules/exploits/reverse_shell_gen.sh`| Multi-language reverse shell generator + TTY upgrade cheatsheet |
@@ -593,6 +643,7 @@ Never lose points due to missing flag timestamps or screenshots:
 | **Reporting & Proof** | `modules/reporting/final_report.sh` | Markdown penetration testing report generator |
 | **Reporting & Proof** | `modules/reporting/finding_tracker.sh`| Vulnerability finding tracker and severity scorer |
 | **Reporting & Proof** | `modules/reporting/pivot_tracker.sh` | Multi-hop pivot route recorder and visualizer |
+| **Reporting & Proof** | `modules/reporting/roe_template.sh` | Rules of Engagement draft + scope-creep escalation checklist generator |
 | **Services** | `modules/services/snmp_exploit.sh` | SNMP community bruteforce, full walk, and Net-SNMP write RCE |
 | **Services** | `modules/services/devops_enum.sh` | Docker, Kubernetes, SaltStack, Elasticsearch, Mongo enum |
 | **Services** | `modules/services/ssh_enum.sh` | SSH authentication audit, key check, and version exploit search |
@@ -601,6 +652,7 @@ Never lose points due to missing flag timestamps or screenshots:
 | **Recon** | `modules/recon/osint.sh` | Passive OSINT (WHOIS, DNS, crt.sh, Shodan, Wayback, Google Dorks) |
 | **Recon** | `modules/recon/custom_wordlist.sh` | Target-tailored wordlist generator using CeWL and mutations |
 | **Recon** | `modules/recon.sh` | Fast ICMP/TCP initial network host discovery sweep |
+| **Recon** | `modules/recon/ai_pentest_helper.sh` | AI-assisted pentesting prompt templates & governance checklist |
 | **Protocol Enum** | `modules/smb_enum.sh` | SMB share, user, null session, and EternalBlue audit |
 | **Protocol Enum** | `modules/ldap_enum.sh` | LDAP naming contexts, schema, and user dumper |
 | **Protocol Enum** | `modules/kerberos_enum.sh` | Kerberos user enumeration via kerbrute |
@@ -624,4 +676,4 @@ Never lose points due to missing flag timestamps or screenshots:
 
 ---
 
-*Manual generated and validated for the CPENT & LPT (Master) toolkit. All 98 modules verified operational.*
+*Manual generated and validated for the CPENT & LPT (Master) toolkit. All 103 modules verified operational.*

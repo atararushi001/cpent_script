@@ -78,12 +78,18 @@ if exists curl; then
     log "Probing web services across candidate open ports: ${UNIQUE_PORTS[*]}..."
 
     for PORT in "${UNIQUE_PORTS[@]}"; do
+        # curl reports http_code=000 when it never got a parseable HTTP
+        # response (closed port, connection refused, or a non-HTTP
+        # service - e.g. FTP/SSH - sending back a banner curl can't
+        # parse as HTTP). "000" is still 3 digits, so a naive
+        # ^[0-9]{3}$ match treats every one of those failures as a hit.
+        # Real HTTP status codes are always 1xx-5xx, so anchor on that.
         # Test HTTP
-        if curl -sS --max-time 4 -o /dev/null -w "%{http_code}" "http://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[0-9]{3}$'; then
+        if curl -sS --max-time 4 -o /dev/null -w "%{http_code}" "http://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[1-5][0-9]{2}$'; then
             URLS+=("http://${TARGET}:${PORT}")
             ok "HTTP detected on port $PORT"
         # Test HTTPS
-        elif curl -k -sS --max-time 4 -o /dev/null -w "%{http_code}" "https://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[0-9]{3}$'; then
+        elif curl -k -sS --max-time 4 -o /dev/null -w "%{http_code}" "https://${TARGET}:${PORT}" 2>/dev/null | grep -qE '^[1-5][0-9]{2}$'; then
             URLS+=("https://${TARGET}:${PORT}")
             ok "HTTPS detected on port $PORT"
         fi
@@ -269,14 +275,18 @@ for URL in "${URLS[@]}"; do
 
         log "Running FFUF..."
 
+        # ffuf has no "-of text" format (valid: json/ejson/html/md/csv/
+        # ecsv/all) - passing it made every call fail outright and dump
+        # the help text instead of scanning. -s (silent, matches only)
+        # plus a plain stdout redirect gives the plain-text match list
+        # that was actually intended here, with no -o/-of needed.
         ffuf \
             -u "$URL/FUZZ" \
             -w "$WORDLIST" \
             -t 20 \
             -mc 200,204,301,302,307,401,403 \
-            -of text \
-            -o "$WEB_DIR/${SAFE_NAME}_ffuf.txt" \
-            -s
+            -s \
+            > "$WEB_DIR/${SAFE_NAME}_ffuf.txt" 2>&1
 
         ok "FFUF results saved."
 

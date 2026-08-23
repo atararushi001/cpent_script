@@ -60,7 +60,18 @@ pip_install() {
     local pkg="$1"
     if [[ "$MODE" == "install" ]]; then
         info "pip3 install $pkg..."
-        pip3 install "$pkg" --quiet 2>/dev/null && ok "pip3: $pkg" || warn "Failed: pip3 install $pkg"
+        if pip3 install "$pkg" --quiet 2>/dev/null; then
+            ok "pip3: $pkg"
+        elif pip3 install "$pkg" --quiet --break-system-packages 2>/dev/null; then
+            ok "pip3 (--break-system-packages): $pkg"
+        elif command -v pipx >/dev/null 2>&1 && pipx install "$pkg" 2>/dev/null; then
+            ok "pipx: $pkg"
+        else
+            warn "Failed: pip3 install $pkg"
+            echo "    Kali/Debian blocks bare pip3 installs (PEP 668). Try:"
+            echo "      pip3 install $pkg --break-system-packages"
+            echo "      # or: pipx install $pkg"
+        fi
     fi
 }
 
@@ -70,7 +81,7 @@ pip_install() {
 label "CORE SCANNING & ENUMERATION"
 check_tool nmap          || apt_install nmap
 check_tool masscan       || apt_install masscan
-check_tool netcat-openbsd 2>/dev/null; check_tool nc || apt_install netcat-openbsd
+check_tool nc            || apt_install netcat-openbsd
 check_tool curl          || apt_install curl
 check_tool wget          || apt_install wget
 check_tool whois         || apt_install whois
@@ -178,7 +189,7 @@ check_tool wash          || apt_install reaver
 # ─────────────────────────────────────────────
 label "BINARY EXPLOITATION"
 check_tool gdb           || apt_install gdb
-check_tool gdbserver     || apt_install gdb
+check_tool gdbserver     || apt_install gdbserver
 check_tool checksec      || apt_install checksec
 check_tool ROPgadget     || pip_install ROPgadget
 check_tool objdump       || apt_install binutils
@@ -191,7 +202,22 @@ check_tool pwntools      2>/dev/null || pip_install pwntools
 # ─────────────────────────────────────────────
 label "IOT & FIRMWARE"
 check_tool binwalk       || apt_install binwalk
-check_tool firmwalker    || warn "firmwalker: git clone https://github.com/craigz28/firmwalker"
+check_tool firmwalker    || {
+    if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
+        FW_DIR="${HOME}/tools/firmwalker"
+        if [[ -d "$FW_DIR" ]]; then
+            ok "firmwalker already at: $FW_DIR"
+        else
+            info "Cloning firmwalker..."
+            git clone -q https://github.com/craigz28/firmwalker "$FW_DIR" 2>/dev/null && \
+                chmod +x "$FW_DIR"/firmwalker.sh 2>/dev/null && \
+                ok "firmwalker → $FW_DIR/firmwalker.sh" || \
+                warn "firmwalker clone failed. Get from: https://github.com/craigz28/firmwalker"
+        fi
+    else
+        warn "firmwalker: git clone https://github.com/craigz28/firmwalker"
+    fi
+}
 check_tool mosquitto_sub || apt_install mosquitto-clients
 check_tool snmpwalk      || apt_install snmp
 
@@ -272,6 +298,15 @@ if [[ "$SECLISTS_MISSING" == true && "$MODE" == "install" ]]; then
     sudo apt-get install -y seclists >/dev/null 2>&1
     [[ -f "/usr/share/wordlists/rockyou.txt.gz" ]] && \
         sudo gunzip /usr/share/wordlists/rockyou.txt.gz 2>/dev/null || true
+fi
+
+if [[ "$SECLISTS_MISSING" == true ]]; then
+    warn "Some wordlist filenames above may have been renamed/reorganized"
+    warn "upstream in a newer SecLists release. If /usr/share/seclists"
+    warn "exists, locate the current equivalent instead of assuming it's"
+    warn "absent, e.g.:"
+    echo "    find /usr/share/seclists -iname '*medium*'"
+    echo "    find /usr/share/seclists -iname '*top-1000*' -o -iname '*most_used*'"
 fi
 
 # ─────────────────────────────────────────────

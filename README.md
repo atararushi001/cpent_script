@@ -20,7 +20,7 @@ An enterprise-grade, multi-stage assessment and automation framework tailored fo
 The toolkit operates as a modular framework:
 - **`cpent.sh`**: Central orchestrator coordinating host reconnaissance, dynamic service detection, exploit assistance, background parallel scanning (UDP + TCP), and automated findings generation.
 - **`USAGE_MANUAL.md`**: [Full Operational Handbook & Step-by-Step Playbook](USAGE_MANUAL.md) covering all exam ranges, attack killchains, and pivoting strategies.
-- **`modules/`**: Over 98 specialized standalone and chained assessment scripts covering Network, Web, Active Directory, Pivoting, Binary Analysis, IoT/Firmware, SCADA, and Privilege Escalation.
+- **`modules/`**: Over 103 specialized standalone and chained assessment scripts covering Network, Web, Active Directory, Pivoting, Binary Analysis, IoT/Firmware, SCADA, Privilege Escalation, and AI-assisted workflow guidance.
 - **`output/`**: Structured per-target directory structure maintaining scan artifacts, raw logs, proof submissions, and evidence archives.
 
 ---
@@ -110,6 +110,7 @@ When pivoting through compromised dual-homed hosts into internal subnets:
 - `adcs_audit.sh`: Active Directory Certificate Services audit & exploitation (Certipy, ESC1-ESC13, PKINIT).
 - `ad_shadow_credentials.sh`: Shadow Credentials / `msDS-KeyCredentialLink` injection via PyWhiskey & PKINITtools.
 - `bloodhound_helper.sh`: BloodHound and SharpHound ingestion and query generator.
+- `adrecon_powerview_helper.sh`: ADRecon full-domain snapshot and PowerView ACL/delegation abuse query reference, plus Kali-only cross-platform equivalents.
 
 ### 2. Web Application Security (`modules/web/`)
 - `cms_detect.sh`: Multi-CMS fingerprinting (WordPress, Joomla, Drupal, Jenkins, Tomcat).
@@ -130,6 +131,7 @@ When pivoting through compromised dual-homed hosts into internal subnets:
 - `api_security_audit.sh`: REST, OpenAPI, Swagger & SOAP WSDL API security auditor and doc extractor.
 - `nosqli_tester.sh`: NoSQL injection & MongoDB operator fuzzer ($ne, $regex, blind extraction).
 - `oauth_tester.sh`: OAuth 2.0 & OpenID Connect auditor (redirect_uri bypass, CSRF state, token leakage).
+- `business_logic_tester.sh`: Session cookie flag/entropy audit, API rate-limiting & DoS resilience probe, workflow-step tampering check, and a manual business-logic testing checklist (workflow skipping, race conditions, trust-boundary abuse).
 
 ### 3. Exploits & Payloads (`modules/exploits/`)
 - `av_evasion.sh`: Encoded executables, AMSI bypass PowerShell templates, PyInstaller droppers.
@@ -154,6 +156,7 @@ When pivoting through compromised dual-homed hosts into internal subnets:
 - `mitm_helper.sh`: Responder, NTLM relay, ARP spoofing, and Bettercap setup.
 - `wireless_enum.sh`: Wireless network discovery, WPA2 handshake capture, PMKID, and WPS tools.
 - `coercion_helper.sh`: Windows authentication coercion engine (PetitPotam, PrinterBug, ShadowCoerce, DFSCoerce).
+- `perimeter_evasion.sh`: Firewall rule inference/bypass, IDS/IPS evasion (decoys, timing, idle scan), router security evaluation (SNMP, FHRP/HSRP/VRRP spoofing), and switch security evaluation (VLAN hopping, DTP/STP abuse, CAM overflow).
 
 ### 6. IoT, OT & SCADA (`modules/iot/`)
 - `iot_enum.sh`: MQTT, UPnP, CoAP, RTSP smart device scanner.
@@ -161,7 +164,7 @@ When pivoting through compromised dual-homed hosts into internal subnets:
 - `scada_enum.sh`: OT/ICS & SCADA scanner for Modbus (502), Siemens S7 (102), BACnet, EtherNet/IP, DNP3.
 
 ### 7. Binary Exploitation (`modules/binary/`)
-- `bof_helper.sh`: 5-step buffer overflow workflow and mona.py debugging assistant.
+- `bof_helper.sh`: Fuzzing methodology (Python/boofuzz/SPIKE/AFL++) plus the 5-step buffer overflow workflow and mona.py debugging assistant.
 - `shellcode_gen.sh`: Shellcode generation across multiple architectures and formats.
 - `rop_builder.sh`: ROP chain builder, ROPgadget parameter parser, and ret2libc pwntools template.
 
@@ -171,6 +174,10 @@ When pivoting through compromised dual-homed hosts into internal subnets:
 - `hash_crack.sh`: Hash identification and automated Hashcat/John cracking.
 - `web_screenshot.sh`: Automated screenshots for all discovered web endpoints.
 - `final_report.sh`: Markdown assessment report compiler.
+- `roe_template.sh`: Generates a fillable Rules of Engagement draft and a scope-creep escalation checklist (RFP elements, legal/regulatory notes, post-engagement obligations).
+
+### 9. AI-Assisted Testing Workflow (`modules/recon/`)
+- `ai_pentest_helper.sh`: Reference guide and copy-paste prompt templates for responsibly using an LLM across recon triage, AD attack-path planning, web/API analysis, binary/fuzzing crash triage, and report drafting — plus a risk/governance checklist for the CPENT v2 blueprint's "Role of AI in Penetration Testing" topics.
 
 ---
 
@@ -180,6 +187,6 @@ To verify script integrity, execute the validator:
 ```bash
 ./validate_toolkit.sh .
 ```
-Validates bash syntax across all 98 modules and checks orchestrator dispatch mappings.
+Validates bash syntax across all 103 modules and checks orchestrator dispatch mappings.
 
 

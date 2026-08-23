@@ -6,7 +6,7 @@
 # Usage:
 #   ./bof_helper.sh [section]
 #
-# Sections: pattern | badchars | checksec | jmpesp | shellcode |
+# Sections: fuzz | pattern | badchars | checksec | jmpesp | shellcode |
 #           template | rop | all
 #
 # Generates patterns, bad-char test strings, exploit templates,
@@ -31,6 +31,73 @@ section() { echo -e "\n${GREEN}═══ $1 ═══${NC}\n"; }
 cmd()     { echo -e "  ${YELLOW}\$ ${NC}$1"; }
 note()    { echo -e "  ${BLUE}[*]${NC} $1"; }
 warn()    { echo -e "  ${RED}[!]${NC} $1"; }
+
+show_fuzz() {
+    section "0. FUZZING METHODOLOGY (find the crash before hunting the offset)"
+
+    note "Goal: find the minimum input length/shape that crashes the"
+    note "service, before spending time on offset/badchar work."
+    echo
+    note "Generic Python TCP fuzzer (increasing buffer sizes):"
+    cat <<'PYEOF'
+  #!/usr/bin/env python3
+  import socket, sys, time
+
+  TARGET = "<TARGET_IP>"
+  PORT   = <TARGET_PORT>
+  PREFIX = b"OVERFLOW1 "     # some services need a valid command prefix
+
+  sizes = [100, 200, 300, 500, 800, 1000, 1500, 2000, 3000, 5000]
+
+  for size in sizes:
+      buf = PREFIX + b"A" * size
+      try:
+          s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+          s.settimeout(5)
+          s.connect((TARGET, PORT))
+          s.send(buf + b"\r\n")
+          s.close()
+          print(f"[*] Sent {size} bytes")
+      except Exception as e:
+          print(f"[!] Crash suspected at {size} bytes: {e}")
+          sys.exit(0)
+      time.sleep(1)
+PYEOF
+    echo
+    note "Boofuzz block-based protocol fuzzer (stateful, coverage of"
+    note "multiple commands/fields - use when a single buffer isn't"
+    note "enough, e.g. FTP/custom TCP protocols):"
+    cat <<'PYEOF'
+  from boofuzz import *
+
+  session = Session(target=Target(
+      connection=SocketConnection("<TARGET_IP>", <TARGET_PORT>, proto='tcp')
+  ))
+
+  s_initialize("stage1")
+  s_string("OVERFLOW1", fuzzable=False)
+  s_delim(" ", fuzzable=False)
+  s_string("FUZZ", fuzzable=True)
+
+  session.connect(s_get("stage1"))
+  session.fuzz()
+PYEOF
+    echo
+    note "SPIKE (classic, good for line-based protocols):"
+    cmd "generic_send_tcp <TARGET_IP> <PORT> ./stage1.spk 0 0"
+    note "  stage1.spk example:"
+    echo "    s_string(\"OVERFLOW1 \");"
+    echo "    s_string_variable(\"FUZZ\");"
+    echo
+    note "AFL++ / AFL for local binaries with file/stdin input:"
+    cmd "afl-fuzz -i ./seeds -o ./findings -- ./vulnerable_binary @@"
+    note "  Requires AFL-instrumented build (afl-clang-fast/afl-gcc) or"
+    note "  QEMU mode (-Q) for a black-box binary without recompiling:"
+    cmd "afl-fuzz -Q -i ./seeds -o ./findings -- ./vulnerable_binary @@"
+    echo
+    warn "Once the service/binary crashes, move to the 'pattern'"
+    warn "section to pin down the exact EIP/RIP offset."
+}
 
 show_pattern() {
     section "1. PATTERN CREATE / OFFSET"
@@ -247,6 +314,7 @@ usage() {
     echo "Usage: $0 [section]"
     echo
     echo "Sections:"
+    echo "  fuzz       Fuzzing methodology (Python/boofuzz/SPIKE/AFL++)"
     echo "  pattern    Pattern create/offset for EIP control"
     echo "  badchars   Bad character test string generator"
     echo "  checksec   Binary protection analysis"
@@ -261,6 +329,7 @@ usage() {
 main() {
     banner
     case "${1:-all}" in
+        fuzz)      show_fuzz ;;
         pattern)   show_pattern ;;
         badchars)  show_badchars ;;
         checksec)  show_checksec ;;
@@ -269,7 +338,7 @@ main() {
         template)  show_template ;;
         rop)       show_rop ;;
         all)
-            show_pattern; show_badchars; show_checksec
+            show_fuzz; show_pattern; show_badchars; show_checksec
             show_jmpesp; show_shellcode; show_template; show_rop
             ;;
         *) usage; exit 1 ;;

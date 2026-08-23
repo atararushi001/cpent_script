@@ -15,7 +15,15 @@
 
 set -u
 
-KALI_IP="${1:-$(ip route get 1 2>/dev/null | awk '{print $7; exit}' || echo 'KALI_IP')}"
+# A fixed field index (e.g. $7) breaks on a VPN/tunnel default route
+# with no gateway hop - e.g. HTB's OpenVPN tun0, whose `ip route get 1`
+# output is "1.0.0.0 dev tun0 src 10.10.14.5 uid 1000" instead of
+# "... via <gw> dev eth0 src <ip> uid 1000". Fixed-field extraction
+# would silently grab the trailing uid value instead of the real IP.
+# Searching for the field *after* the literal "src" token works for
+# both route shapes.
+KALI_IP="${1:-$(ip route get 1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')}"
+[[ -z "$KALI_IP" ]] && KALI_IP="KALI_IP"
 INTERNAL_SUBNET="${2:-172.16.20.0/24}"
 PORT="${3:-11601}"
 

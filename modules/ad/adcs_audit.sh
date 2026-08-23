@@ -9,7 +9,13 @@
 # Examples:
 #   ./adcs_audit.sh 10.10.10.10 corp.local
 #   ./adcs_audit.sh 10.10.10.10 corp.local john 'P@ssw0rd'
-#   ./adcs_audit.sh 10.10.10.10 corp.local admin -hashes :aad3b435...
+#   ./adcs_audit.sh 10.10.10.10 corp.local admin "-hashes :aad3b435..."
+#
+# NOTE: PASS_OR_HASH is positional argument #4 - when passing a hash,
+# the "-hashes :NTLM_HASH" (or bare ":NTLM_HASH") text MUST be a single
+# quoted argument. Left unquoted, the shell splits it into two words,
+# so $4 becomes just "-hashes" (losing the hash) and $5 - meant to be
+# the output directory - gets clobbered with the hash string instead.
 #
 # Authorized lab/assessment environments only.
 # ============================================================

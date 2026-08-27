@@ -130,12 +130,14 @@ while true; do
     if [[ $((ITERATIONS % 30)) -eq 0 ]]; then
         echo
         info "Checking for writable cron script files..."
-        for f in $(find /etc/cron* /var/spool/cron /tmp /opt -type f 2>/dev/null); do
+        # Null-delimited find + read avoids word-splitting a path that
+        # contains spaces into two nonexistent halves.
+        while IFS= read -r -d '' f; do
             if [[ -w "$f" ]]; then
                 hit "Writable cron/interesting file: $f"
                 echo "  Consider replacing with: echo 'chmod +s /bin/bash' >> $f"
             fi
-        done
+        done < <(find /etc/cron* /var/spool/cron /tmp /opt -type f -print0 2>/dev/null)
     fi
 
     cp "$CURR_SNAP" "$PREV_SNAP" 2>/dev/null

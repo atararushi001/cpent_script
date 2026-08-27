@@ -190,7 +190,14 @@ case "${DETECTED_CMS,,}" in
     *)
         info "CMS: $DETECTED_CMS - running general web enumeration."
         if [[ -f "$MODULES_DIR/web.sh" ]]; then
-            "$MODULES_DIR/web.sh" "$TARGET_URL" "$OUT"
+            # web.sh expects a bare host/IP (it builds its own
+            # "http://${TARGET}:${PORT}" URLs internally) - TARGET_URL
+            # here is already a full URL, so passing it as-is produces
+            # a malformed "http://http://host:80:80" that every curl
+            # call inside web.sh silently fails against. Strip the
+            # scheme, port, and any path first.
+            BARE_HOST="$(echo "$TARGET_URL" | sed -E 's#^[a-zA-Z]+://##; s#[:/].*$##')"
+            "$MODULES_DIR/web.sh" "$BARE_HOST" "$OUT"
         fi
         ;;
 esac

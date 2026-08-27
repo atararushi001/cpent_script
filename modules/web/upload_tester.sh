@@ -132,7 +132,10 @@ for PAYLOAD_FILE in "$OUT/payloads/"*; do
             -w "\n###STATUS###%{http_code}" \
             "$UPLOAD_URL" 2>/dev/null)
 
-        HTTP_CODE=$(echo "$RESPONSE" | grep "###STATUS###" | cut -d'#' -f4)
+        # The marker itself is made of '#' characters, so splitting on
+        # '#' with cut -f4 lands on the literal word "STATUS", not the
+        # status code that follows it. Use a lookbehind instead.
+        HTTP_CODE=$(echo "$RESPONSE" | grep -oP '###STATUS###\K[0-9]+')
         BODY=$(echo "$RESPONSE" | grep -v "###STATUS###")
 
         if echo "$BODY" | grep -qiE 'success|uploaded|file saved|ok|stored|complete'; then

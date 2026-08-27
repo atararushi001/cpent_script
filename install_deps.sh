@@ -139,6 +139,23 @@ check_tool crackmapexec  || apt_install crackmapexec
 check_tool evil-winrm    || gem install evil-winrm 2>/dev/null
 check_tool bloodhound    || apt_install bloodhound
 check_tool neo4j         || apt_install neo4j
+check_tool kerbrute      || {
+    # kerbrute isn't in Kali's apt repos - it's a Go binary distributed
+    # only as a GitHub release. ad_full_attack.sh's Phase 1 (user
+    # enumeration) checks for it first and falls back to a weaker
+    # method without it, so it's worth fetching here rather than
+    # leaving it permanently unaddressed.
+    if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
+        info "Downloading kerbrute..."
+        KERBRUTE_URL="https://github.com/ropnop/kerbrute/releases/latest/download/kerbrute_linux_amd64"
+        wget -q "$KERBRUTE_URL" -O /usr/local/bin/kerbrute 2>/dev/null && \
+        chmod +x /usr/local/bin/kerbrute && \
+        ok "kerbrute installed to /usr/local/bin/kerbrute" || \
+        warn "kerbrute download failed. Get from: https://github.com/ropnop/kerbrute/releases"
+    else
+        warn "kerbrute: download from https://github.com/ropnop/kerbrute/releases"
+    fi
+}
 
 # ─────────────────────────────────────────────
 # Impacket Suite

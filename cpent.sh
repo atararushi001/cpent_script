@@ -49,6 +49,10 @@ usage() {
     echo "  ipv6       IPv6 enumeration & attack"
     echo "  docker     Docker & container escape reference"
     echo "  hash       Hash identification & auto-cracking"
+    echo "  ai         AI-assisted pentesting prompt templates & governance checklist"
+    echo "  perimeter  Firewall/IDS evasion + router/switch security reference"
+    echo "  adrecon    ADRecon/PowerView AD enumeration command reference"
+    echo "  roe        Generate a Rules of Engagement draft + scope-creep checklist"
     echo
     echo "Options:"
     echo "  --proxy HOST:PORT   Route scans through SOCKS5 proxy (e.g. 127.0.0.1:1080)"
@@ -136,6 +140,18 @@ run_recon() {
 
     if [[ -f "$MODULE_DIR/host_info.sh" ]]; then
         run_module "host_info.sh"
+    fi
+
+    # Subdomain enumeration only makes sense against a domain name, not
+    # a bare IP - run it automatically when the target isn't an IPv4
+    # address, instead of requiring a manual module invocation.
+    if [[ ! "$TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        info "Target looks like a domain - running subdomain enumeration..."
+        [[ -f "$MODULE_DIR/enum_subdomains.sh" ]] && run_module "enum_subdomains.sh"
+        if [[ -f "$MODULE_DIR/web/web_subdomains.sh" ]]; then
+            chmod +x "$MODULE_DIR/web/web_subdomains.sh"
+            "$MODULE_DIR/web/web_subdomains.sh" "$TARGET" "$TARGET_DIR"
+        fi
     fi
 }
 
@@ -718,6 +734,59 @@ run_hash() {
 }
 
 # ============================================================
+# MODE: AI-ASSISTED PENTESTING REFERENCE
+# ============================================================
+
+run_ai() {
+    if [[ -f "$MODULE_DIR/recon/ai_pentest_helper.sh" ]]; then
+        chmod +x "$MODULE_DIR/recon/ai_pentest_helper.sh"
+        "$MODULE_DIR/recon/ai_pentest_helper.sh" "${3:-all}"
+    else
+        warn "modules/recon/ai_pentest_helper.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: PERIMETER DEFENSE EVASION REFERENCE
+# ============================================================
+
+run_perimeter() {
+    if [[ -f "$MODULE_DIR/network/perimeter_evasion.sh" ]]; then
+        chmod +x "$MODULE_DIR/network/perimeter_evasion.sh"
+        "$MODULE_DIR/network/perimeter_evasion.sh" "${3:-all}"
+    else
+        warn "modules/network/perimeter_evasion.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: ADRECON / POWERVIEW REFERENCE
+# ============================================================
+
+run_adrecon() {
+    if [[ -f "$MODULE_DIR/ad/adrecon_powerview_helper.sh" ]]; then
+        chmod +x "$MODULE_DIR/ad/adrecon_powerview_helper.sh"
+        "$MODULE_DIR/ad/adrecon_powerview_helper.sh" "${3:-all}"
+    else
+        warn "modules/ad/adrecon_powerview_helper.sh not found."
+    fi
+}
+
+# ============================================================
+# MODE: ROE / SCOPE-CREEP TEMPLATE
+# ============================================================
+
+run_roe() {
+    if [[ -f "$MODULE_DIR/reporting/roe_template.sh" ]]; then
+        validate_target; setup_output
+        chmod +x "$MODULE_DIR/reporting/roe_template.sh"
+        "$MODULE_DIR/reporting/roe_template.sh" "$TARGET_DIR" "${3:-CPENT Engagement}"
+    else
+        warn "modules/reporting/roe_template.sh not found."
+    fi
+}
+
+# ============================================================
 
 run_privesc() {
     echo
@@ -842,6 +911,26 @@ main() {
 
     if [[ "$MODE" == "hash" ]]; then
         run_hash "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "ai" ]]; then
+        run_ai "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "perimeter" ]]; then
+        run_perimeter "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "adrecon" ]]; then
+        run_adrecon "$@"
+        exit 0
+    fi
+
+    if [[ "$MODE" == "roe" ]]; then
+        run_roe "$@"
         exit 0
     fi
 

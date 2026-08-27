@@ -155,7 +155,12 @@ for PAYLOAD in "${PAYLOADS[@]}"; do
         -w "\n###STATUS###%{http_code}" \
         "$TARGET_URL" 2>/dev/null)
 
-    HTTP_CODE=$(echo "$HTTP_RESPONSE" | grep "###STATUS###" | cut -d'#' -f4)
+    # The marker itself is made of '#' characters, so splitting on '#'
+    # with cut -f4 landed on the literal word "STATUS" rather than the
+    # code that follows it - which then made the "$HTTP_CODE" -eq 200
+    # check below always fail, silently disabling the fallback
+    # "POSSIBLE" hit detection for every payload. Use a lookbehind.
+    HTTP_CODE=$(echo "$HTTP_RESPONSE" | grep -oP '###STATUS###\K[0-9]+')
     BODY=$(echo "$HTTP_RESPONSE" | grep -v "###STATUS###")
     BODY_LEN=${#BODY}
 

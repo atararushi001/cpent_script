@@ -145,7 +145,10 @@ test_xxe() {
         -w "\n###STATUS###%{http_code}" \
         "$TARGET_URL" 2>/dev/null)
 
-    HTTP_CODE=$(echo "$RESPONSE" | grep "###STATUS###" | cut -d'#' -f4)
+    # The marker itself is made of '#' characters, so splitting on '#'
+    # with cut -f4 lands on the literal word "STATUS", not the code
+    # that follows it. Use a lookbehind instead.
+    HTTP_CODE=$(echo "$RESPONSE" | grep -oP '###STATUS###\K[0-9]+')
     BODY=$(echo "$RESPONSE" | grep -v "###STATUS###")
 
     if echo "$BODY" | grep -qiE 'root:x:|root::|daemon:|bin:/bin|nobody:|\\[boot loader\\]|for 16-bit'; then

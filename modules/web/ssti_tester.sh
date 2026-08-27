@@ -101,8 +101,10 @@ test_payload() {
     TESTED=$((TESTED + 1))
     local TEST_URL="${TARGET_URL//SSTI/$(python3 -c "import urllib.parse; print(urllib.parse.quote('$payload'))" 2>/dev/null || echo "$payload")}"
 
+    # (a second curl call here to capture HTTP_CODE was dead code - the
+    # value was never read below - and doubled every request, including
+    # RCE payloads, for no benefit)
     BODY=$(curl -sk --max-time 8 "$TEST_URL" 2>/dev/null)
-    HTTP_CODE=$(curl -sk --max-time 8 -o /dev/null -w "%{http_code}" "$TEST_URL" 2>/dev/null)
 
     HIT=false
 

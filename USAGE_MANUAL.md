@@ -117,6 +117,11 @@ When you receive your target scope:
 # Launch a full scan (runs TCP full-range and backgrounds UDP scan)
 ./cpent.sh 192.168.181.62 full
 ```
+If the target looks like a domain name rather than a bare IP (e.g.
+`./cpent.sh nexus.htb full`), the recon phase automatically also runs
+`enum_subdomains.sh` (active DNS brute-force) and `web_subdomains.sh`
+(passive crt.sh/amass) - no separate invocation needed.
+
 All outputs are structured into:
 - `output/<TARGET>/01_recon/`: Initial host discovery
 - `output/<TARGET>/02_nmap/`: TCP & UDP Nmap logs, `open_tcp_ports.txt`

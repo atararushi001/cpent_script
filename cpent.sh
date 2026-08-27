@@ -141,6 +141,18 @@ run_recon() {
     if [[ -f "$MODULE_DIR/host_info.sh" ]]; then
         run_module "host_info.sh"
     fi
+
+    # Subdomain enumeration only makes sense against a domain name, not
+    # a bare IP - run it automatically when the target isn't an IPv4
+    # address, instead of requiring a manual module invocation.
+    if [[ ! "$TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        info "Target looks like a domain - running subdomain enumeration..."
+        [[ -f "$MODULE_DIR/enum_subdomains.sh" ]] && run_module "enum_subdomains.sh"
+        if [[ -f "$MODULE_DIR/web/web_subdomains.sh" ]]; then
+            chmod +x "$MODULE_DIR/web/web_subdomains.sh"
+            "$MODULE_DIR/web/web_subdomains.sh" "$TARGET" "$TARGET_DIR"
+        fi
+    fi
 }
 
 # ============================================================

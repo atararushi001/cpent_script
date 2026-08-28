@@ -982,6 +982,32 @@ main() {
                 [[ -f "$MODULE_DIR/http_enum.sh" ]] && run_module "http_enum.sh"
                 [[ -f "$MODULE_DIR/web_tech.sh" ]] && run_module "web_tech.sh"
                 [[ -f "$MODULE_DIR/iis_enum.sh" ]] && run_module "iis_enum.sh"
+
+                # Full numbered web assessment pipeline (previously only
+                # runnable one module at a time by hand). Skips web_dirs.sh
+                # and web_nikto.sh - web.sh above already does directory
+                # brute-force and a Nikto pass, so those two would just
+                # duplicate work already done.
+                info "Running extended web assessment pipeline..."
+                for wm in web_discovery web_fingerprint web_files web_vhosts \
+                          web_crawl web_js web_api web_headers web_cors \
+                          web_auth_audit web_tls web_nuclei web_nmap web_searchsploit; do
+                    [[ -f "$MODULE_DIR/web/${wm}.sh" ]] && run_module "web/${wm}.sh"
+                done
+                [[ -f "$MODULE_DIR/web/web_report.sh" ]] && run_module "web/web_report.sh"
+                [[ -f "$MODULE_DIR/web/web_injection_surface.sh" ]] && run_module "web/web_injection_surface.sh"
+
+                # CMS detection on every discovered web port
+                if [[ -f "$MODULE_DIR/web/cms_detect.sh" ]]; then
+                    chmod +x "$MODULE_DIR/web/cms_detect.sh"
+                    for WEB_PORT in 80 443 8000 8008 8080 8081 8443; do
+                        if [[ "$OPEN_PORTS" =~ (^|,)${WEB_PORT}(,|$) ]]; then
+                            PROTO="http"
+                            [[ "$WEB_PORT" == "443" || "$WEB_PORT" == "8443" ]] && PROTO="https"
+                            "$MODULE_DIR/web/cms_detect.sh" "${PROTO}://${TARGET}:${WEB_PORT}" "$TARGET_DIR/03_web/cms_${WEB_PORT}"
+                        fi
+                    done
+                fi
             fi
             generate_summary
             ;;

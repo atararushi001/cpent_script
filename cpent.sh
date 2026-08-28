@@ -126,6 +126,48 @@ run_module() {
     "$MODULE_DIR/$module" "$TARGET" "$TARGET_DIR"
 }
 
+# Runs the credential-free AD enumeration pipeline in modules/ad/
+# (ad_recon, ad_users_groups, ad_spn_audit, ad_delegation_audit,
+# ad_gpo_audit, then ad_attack_surface as the aggregator) - previously
+# only reachable by invoking each script by hand with a domain name.
+# All of these need a domain name, not just the DC's IP, so this first
+# tries an anonymous LDAP rootDSE query (no credentials needed) to
+# derive it; if that fails and $TARGET doesn't look like an IPv4
+# address, $TARGET is already a domain name (e.g. via /etc/hosts) and
+# is used directly.
+run_ad_readonly_pipeline() {
+    info "Discovering AD domain name (anonymous LDAP rootDSE query)..."
+    local ad_domain=""
+    if command -v ldapsearch >/dev/null 2>&1; then
+        ad_domain=$(ldapsearch -x -H "ldap://$TARGET" -s base -b "" defaultNamingContext 2>/dev/null \
+            | grep -i '^defaultNamingContext:' \
+            | sed -E 's/^defaultNamingContext:[[:space:]]*//I' \
+            | sed -E 's/DC=//Ig; s/,/./g')
+    fi
+    if [[ -z "$ad_domain" && ! "$TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        ad_domain="$TARGET"
+    fi
+
+    if [[ -z "$ad_domain" ]]; then
+        warn "Could not determine AD domain name (anonymous LDAP bind may be disabled)."
+        warn "Re-run once you know it: ./cpent.sh <DOMAIN> ad"
+        return 1
+    fi
+
+    ok "Domain resolved: $ad_domain"
+    local adm
+    for adm in ad_recon ad_users_groups ad_spn_audit ad_delegation_audit ad_gpo_audit; do
+        if [[ -f "$MODULE_DIR/ad/${adm}.sh" ]]; then
+            chmod +x "$MODULE_DIR/ad/${adm}.sh"
+            "$MODULE_DIR/ad/${adm}.sh" "$ad_domain" "$TARGET_DIR" "$TARGET"
+        fi
+    done
+    if [[ -f "$MODULE_DIR/ad/ad_attack_surface.sh" ]]; then
+        chmod +x "$MODULE_DIR/ad/ad_attack_surface.sh"
+        "$MODULE_DIR/ad/ad_attack_surface.sh" "$ad_domain" "$TARGET_DIR" "$TARGET"
+    fi
+}
+
 # ============================================================
 # PHASE: RECON
 # ============================================================
@@ -278,11 +320,12 @@ detect_and_run() {
         [[ -f "$MODULE_DIR/smb_enum.sh" ]] && run_module "smb_enum.sh"
     fi
 
-    # LDAP (389, 636, 3268, 3269)
+    # LDAP (389, 636, 3268, 3269) - likely a Domain Controller
     if [[ "$ports" =~ (^|,)(389|636|3268|3269)(,|$) ]]; then
         [[ -f "$MODULE_DIR/ldap.sh" ]] && run_module "ldap.sh" ||
             warn "LDAP detected, but modules/ldap.sh is not available."
         [[ -f "$MODULE_DIR/ldap_enum.sh" ]] && run_module "ldap_enum.sh"
+        run_ad_readonly_pipeline
     fi
 
     # MSSQL (1433)
@@ -1017,6 +1060,7 @@ main() {
             [[ -f "$MODULE_DIR/kerberos_enum.sh" ]] && run_module "kerberos_enum.sh"
             [[ -f "$MODULE_DIR/smb_enum.sh" ]] && run_module "smb_enum.sh"
             [[ -f "$MODULE_DIR/ad_enum.sh" ]] && run_module "ad_enum.sh"
+            run_ad_readonly_pipeline
             generate_summary
             ;;
         iot)
@@ -1025,6 +1069,10 @@ main() {
                 "$MODULE_DIR/iot/iot_enum.sh" "$TARGET" "$TARGET_DIR/12_other/iot"
             else
                 warn "modules/iot/iot_enum.sh not found."
+            fi
+            if [[ -f "$MODULE_DIR/iot/scada_enum.sh" ]]; then
+                chmod +x "$MODULE_DIR/iot/scada_enum.sh"
+                "$MODULE_DIR/iot/scada_enum.sh" "$TARGET" "$TARGET_DIR/12_other/scada"
             fi
             generate_summary
             ;;

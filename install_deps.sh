@@ -148,8 +148,12 @@ check_tool kerbrute      || {
     if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
         info "Downloading kerbrute..."
         KERBRUTE_URL="https://github.com/ropnop/kerbrute/releases/latest/download/kerbrute_linux_amd64"
-        wget -q "$KERBRUTE_URL" -O /usr/local/bin/kerbrute 2>/dev/null && \
-        chmod +x /usr/local/bin/kerbrute && \
+        # /usr/local/bin is root-owned - download to /tmp first (no sudo
+        # needed for the network fetch itself), then sudo the final move
+        # into place, same pattern as the chisel block below.
+        wget -q "$KERBRUTE_URL" -O /tmp/kerbrute 2>/dev/null && \
+        sudo mv /tmp/kerbrute /usr/local/bin/kerbrute && \
+        sudo chmod +x /usr/local/bin/kerbrute && \
         ok "kerbrute installed to /usr/local/bin/kerbrute" || \
         warn "kerbrute download failed. Get from: https://github.com/ropnop/kerbrute/releases"
     else
@@ -197,9 +201,11 @@ check_tool chisel        || {
     if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
         info "Downloading Chisel..."
         CHISEL_URL="https://github.com/jpillora/chisel/releases/latest/download/chisel_linux_amd64.gz"
+        # /usr/local/bin is root-owned - the mv/chmod into place need sudo
+        # even though the download itself (to /tmp) doesn't.
         wget -q "$CHISEL_URL" -O /tmp/chisel.gz 2>/dev/null && \
-        gunzip /tmp/chisel.gz && mv /tmp/chisel /usr/local/bin/chisel && \
-        chmod +x /usr/local/bin/chisel && ok "chisel installed to /usr/local/bin/chisel" || \
+        gunzip -f /tmp/chisel.gz && sudo mv /tmp/chisel /usr/local/bin/chisel && \
+        sudo chmod +x /usr/local/bin/chisel && ok "chisel installed to /usr/local/bin/chisel" || \
         warn "chisel download failed. Get from: https://github.com/jpillora/chisel/releases"
     fi
 }

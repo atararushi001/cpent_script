@@ -126,6 +126,48 @@ run_module() {
     "$MODULE_DIR/$module" "$TARGET" "$TARGET_DIR"
 }
 
+# Runs the credential-free AD enumeration pipeline in modules/ad/
+# (ad_recon, ad_users_groups, ad_spn_audit, ad_delegation_audit,
+# ad_gpo_audit, then ad_attack_surface as the aggregator) - previously
+# only reachable by invoking each script by hand with a domain name.
+# All of these need a domain name, not just the DC's IP, so this first
+# tries an anonymous LDAP rootDSE query (no credentials needed) to
+# derive it; if that fails and $TARGET doesn't look like an IPv4
+# address, $TARGET is already a domain name (e.g. via /etc/hosts) and
+# is used directly.
+run_ad_readonly_pipeline() {
+    info "Discovering AD domain name (anonymous LDAP rootDSE query)..."
+    local ad_domain=""
+    if command -v ldapsearch >/dev/null 2>&1; then
+        ad_domain=$(ldapsearch -x -H "ldap://$TARGET" -s base -b "" defaultNamingContext 2>/dev/null \
+            | grep -i '^defaultNamingContext:' \
+            | sed -E 's/^defaultNamingContext:[[:space:]]*//I' \
+            | sed -E 's/DC=//Ig; s/,/./g')
+    fi
+    if [[ -z "$ad_domain" && ! "$TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        ad_domain="$TARGET"
+    fi
+
+    if [[ -z "$ad_domain" ]]; then
+        warn "Could not determine AD domain name (anonymous LDAP bind may be disabled)."
+        warn "Re-run once you know it: ./cpent.sh <DOMAIN> ad"
+        return 1
+    fi
+
+    ok "Domain resolved: $ad_domain"
+    local adm
+    for adm in ad_recon ad_users_groups ad_spn_audit ad_delegation_audit ad_gpo_audit; do
+        if [[ -f "$MODULE_DIR/ad/${adm}.sh" ]]; then
+            chmod +x "$MODULE_DIR/ad/${adm}.sh"
+            "$MODULE_DIR/ad/${adm}.sh" "$ad_domain" "$TARGET_DIR" "$TARGET"
+        fi
+    done
+    if [[ -f "$MODULE_DIR/ad/ad_attack_surface.sh" ]]; then
+        chmod +x "$MODULE_DIR/ad/ad_attack_surface.sh"
+        "$MODULE_DIR/ad/ad_attack_surface.sh" "$ad_domain" "$TARGET_DIR" "$TARGET"
+    fi
+}
+
 # ============================================================
 # PHASE: RECON
 # ============================================================
@@ -278,11 +320,12 @@ detect_and_run() {
         [[ -f "$MODULE_DIR/smb_enum.sh" ]] && run_module "smb_enum.sh"
     fi
 
-    # LDAP (389, 636, 3268, 3269)
+    # LDAP (389, 636, 3268, 3269) - likely a Domain Controller
     if [[ "$ports" =~ (^|,)(389|636|3268|3269)(,|$) ]]; then
         [[ -f "$MODULE_DIR/ldap.sh" ]] && run_module "ldap.sh" ||
             warn "LDAP detected, but modules/ldap.sh is not available."
         [[ -f "$MODULE_DIR/ldap_enum.sh" ]] && run_module "ldap_enum.sh"
+        run_ad_readonly_pipeline
     fi
 
     # MSSQL (1433)
@@ -982,6 +1025,32 @@ main() {
                 [[ -f "$MODULE_DIR/http_enum.sh" ]] && run_module "http_enum.sh"
                 [[ -f "$MODULE_DIR/web_tech.sh" ]] && run_module "web_tech.sh"
                 [[ -f "$MODULE_DIR/iis_enum.sh" ]] && run_module "iis_enum.sh"
+
+                # Full numbered web assessment pipeline (previously only
+                # runnable one module at a time by hand). Skips web_dirs.sh
+                # and web_nikto.sh - web.sh above already does directory
+                # brute-force and a Nikto pass, so those two would just
+                # duplicate work already done.
+                info "Running extended web assessment pipeline..."
+                for wm in web_discovery web_fingerprint web_files web_vhosts \
+                          web_crawl web_js web_api web_headers web_cors \
+                          web_auth_audit web_tls web_nuclei web_nmap web_searchsploit; do
+                    [[ -f "$MODULE_DIR/web/${wm}.sh" ]] && run_module "web/${wm}.sh"
+                done
+                [[ -f "$MODULE_DIR/web/web_report.sh" ]] && run_module "web/web_report.sh"
+                [[ -f "$MODULE_DIR/web/web_injection_surface.sh" ]] && run_module "web/web_injection_surface.sh"
+
+                # CMS detection on every discovered web port
+                if [[ -f "$MODULE_DIR/web/cms_detect.sh" ]]; then
+                    chmod +x "$MODULE_DIR/web/cms_detect.sh"
+                    for WEB_PORT in 80 443 8000 8008 8080 8081 8443; do
+                        if [[ "$OPEN_PORTS" =~ (^|,)${WEB_PORT}(,|$) ]]; then
+                            PROTO="http"
+                            [[ "$WEB_PORT" == "443" || "$WEB_PORT" == "8443" ]] && PROTO="https"
+                            "$MODULE_DIR/web/cms_detect.sh" "${PROTO}://${TARGET}:${WEB_PORT}" "$TARGET_DIR/03_web/cms_${WEB_PORT}"
+                        fi
+                    done
+                fi
             fi
             generate_summary
             ;;
@@ -991,6 +1060,7 @@ main() {
             [[ -f "$MODULE_DIR/kerberos_enum.sh" ]] && run_module "kerberos_enum.sh"
             [[ -f "$MODULE_DIR/smb_enum.sh" ]] && run_module "smb_enum.sh"
             [[ -f "$MODULE_DIR/ad_enum.sh" ]] && run_module "ad_enum.sh"
+            run_ad_readonly_pipeline
             generate_summary
             ;;
         iot)
@@ -999,6 +1069,10 @@ main() {
                 "$MODULE_DIR/iot/iot_enum.sh" "$TARGET" "$TARGET_DIR/12_other/iot"
             else
                 warn "modules/iot/iot_enum.sh not found."
+            fi
+            if [[ -f "$MODULE_DIR/iot/scada_enum.sh" ]]; then
+                chmod +x "$MODULE_DIR/iot/scada_enum.sh"
+                "$MODULE_DIR/iot/scada_enum.sh" "$TARGET" "$TARGET_DIR/12_other/scada"
             fi
             generate_summary
             ;;

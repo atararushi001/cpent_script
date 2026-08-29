@@ -15,6 +15,22 @@ set -u
 
 MODE="${1:-install}"
 
+# This script is meant to be run as a normal user - it escalates via
+# `sudo` internally exactly where needed (apt-get, moving binaries into
+# root-owned /usr/local/bin). Running the whole script itself with
+# `sudo` sets $HOME to /root instead of the real user's home, so every
+# path derived from $HOME (privesc tool downloads, firmwalker's clone
+# destination) silently splits into a second, empty-to-everyone-else
+# directory tree under /root - tools installed in a normal, unprivileged
+# run then show up as "missing" here even though they're right there.
+# Resolve the invoking user's real home via $SUDO_USER so this can't
+# happen even if the script IS run with sudo by mistake.
+REAL_HOME="$HOME"
+if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+    SUDO_USER_HOME="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)"
+    [[ -n "$SUDO_USER_HOME" ]] && REAL_HOME="$SUDO_USER_HOME"
+fi
+
 CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
 
@@ -148,8 +164,12 @@ check_tool kerbrute      || {
     if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
         info "Downloading kerbrute..."
         KERBRUTE_URL="https://github.com/ropnop/kerbrute/releases/latest/download/kerbrute_linux_amd64"
-        wget -q "$KERBRUTE_URL" -O /usr/local/bin/kerbrute 2>/dev/null && \
-        chmod +x /usr/local/bin/kerbrute && \
+        # /usr/local/bin is root-owned - download to /tmp first (no sudo
+        # needed for the network fetch itself), then sudo the final move
+        # into place, same pattern as the chisel block below.
+        wget -q "$KERBRUTE_URL" -O /tmp/kerbrute 2>/dev/null && \
+        sudo mv /tmp/kerbrute /usr/local/bin/kerbrute && \
+        sudo chmod +x /usr/local/bin/kerbrute && \
         ok "kerbrute installed to /usr/local/bin/kerbrute" || \
         warn "kerbrute download failed. Get from: https://github.com/ropnop/kerbrute/releases"
     else
@@ -197,9 +217,11 @@ check_tool chisel        || {
     if [[ "$MODE" == "install" || "$MODE" == "download" ]]; then
         info "Downloading Chisel..."
         CHISEL_URL="https://github.com/jpillora/chisel/releases/latest/download/chisel_linux_amd64.gz"
+        # /usr/local/bin is root-owned - the mv/chmod into place need sudo
+        # even though the download itself (to /tmp) doesn't.
         wget -q "$CHISEL_URL" -O /tmp/chisel.gz 2>/dev/null && \
-        gunzip /tmp/chisel.gz && mv /tmp/chisel /usr/local/bin/chisel && \
-        chmod +x /usr/local/bin/chisel && ok "chisel installed to /usr/local/bin/chisel" || \
+        gunzip -f /tmp/chisel.gz && sudo mv /tmp/chisel /usr/local/bin/chisel && \
+        sudo chmod +x /usr/local/bin/chisel && ok "chisel installed to /usr/local/bin/chisel" || \
         warn "chisel download failed. Get from: https://github.com/jpillora/chisel/releases"
     fi
 }
@@ -247,7 +269,7 @@ check_python_lib pwntools pwn || {
 # ─────────────────────────────────────────────
 label "IOT & FIRMWARE"
 check_tool binwalk       || apt_install binwalk
-FW_DIR="${HOME}/tools/firmwalker"
+FW_DIR="${REAL_HOME}/tools/firmwalker"
 if command -v firmwalker >/dev/null 2>&1; then
     ok "firmwalker ($(command -v firmwalker))"
     INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
@@ -275,7 +297,7 @@ check_tool snmpwalk      || apt_install snmp
 # ─────────────────────────────────────────────
 label "PRIVESC TOOLS (Download)"
 
-TOOLS_DIR="${HOME}/tools/privesc"
+TOOLS_DIR="${REAL_HOME}/tools/privesc"
 mkdir -p "$TOOLS_DIR"
 
 download_if_missing() {

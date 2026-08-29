@@ -15,6 +15,22 @@ set -u
 
 MODE="${1:-install}"
 
+# This script is meant to be run as a normal user - it escalates via
+# `sudo` internally exactly where needed (apt-get, moving binaries into
+# root-owned /usr/local/bin). Running the whole script itself with
+# `sudo` sets $HOME to /root instead of the real user's home, so every
+# path derived from $HOME (privesc tool downloads, firmwalker's clone
+# destination) silently splits into a second, empty-to-everyone-else
+# directory tree under /root - tools installed in a normal, unprivileged
+# run then show up as "missing" here even though they're right there.
+# Resolve the invoking user's real home via $SUDO_USER so this can't
+# happen even if the script IS run with sudo by mistake.
+REAL_HOME="$HOME"
+if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+    SUDO_USER_HOME="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)"
+    [[ -n "$SUDO_USER_HOME" ]] && REAL_HOME="$SUDO_USER_HOME"
+fi
+
 CYAN='\033[0;36m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
 RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
 
@@ -253,7 +269,7 @@ check_python_lib pwntools pwn || {
 # ─────────────────────────────────────────────
 label "IOT & FIRMWARE"
 check_tool binwalk       || apt_install binwalk
-FW_DIR="${HOME}/tools/firmwalker"
+FW_DIR="${REAL_HOME}/tools/firmwalker"
 if command -v firmwalker >/dev/null 2>&1; then
     ok "firmwalker ($(command -v firmwalker))"
     INSTALLED_COUNT=$((INSTALLED_COUNT + 1))
@@ -281,7 +297,7 @@ check_tool snmpwalk      || apt_install snmp
 # ─────────────────────────────────────────────
 label "PRIVESC TOOLS (Download)"
 
-TOOLS_DIR="${HOME}/tools/privesc"
+TOOLS_DIR="${REAL_HOME}/tools/privesc"
 mkdir -p "$TOOLS_DIR"
 
 download_if_missing() {

@@ -324,23 +324,44 @@ download_if_missing "Watson.exe" \
 # Wordlists Check
 # ─────────────────────────────────────────────
 label "WORDLISTS"
-WORDLISTS=(
-    "/usr/share/wordlists/rockyou.txt"
-    "/usr/share/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt"
-    "/usr/share/seclists/Discovery/Web-Content/common.txt"
-    "/usr/share/seclists/Passwords/Common-Credentials/10-million-password-list-top-1000.txt"
-    "/usr/share/seclists/Usernames/Names/names.txt"
-)
+
+# Checks a set of candidate paths for the same logical wordlist and
+# passes if any one of them exists. Upstream SecLists periodically
+# renames files (e.g. the "10 million passwords" series is now under
+# the xato-net-* prefix) and some classic lists like DirBuster's
+# directory-list-2.3-medium.txt live under /usr/share/wordlists/
+# instead of seclists entirely - a single fixed path was a guaranteed
+# false positive against a real, populated install.
+check_wordlist() {
+    local label="$1"; shift
+    local candidate
+    for candidate in "$@"; do
+        if [[ -f "$candidate" ]]; then
+            ok "$label -> $candidate"
+            return 0
+        fi
+    done
+    missing "$label (checked: $*)"
+    SECLISTS_MISSING=true
+    return 1
+}
 
 SECLISTS_MISSING=false
-for wl in "${WORDLISTS[@]}"; do
-    if [[ -f "$wl" ]]; then
-        ok "$wl"
-    else
-        missing "$wl"
-        SECLISTS_MISSING=true
-    fi
-done
+check_wordlist "rockyou" \
+    "/usr/share/wordlists/rockyou.txt"
+check_wordlist "directory-list-medium" \
+    "/usr/share/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt" \
+    "/usr/share/wordlists/dirbuster/directory-list-2.3-medium.txt" \
+    "/usr/share/seclists/Discovery/Web-Content/raft-medium-directories.txt"
+check_wordlist "web-content-common" \
+    "/usr/share/seclists/Discovery/Web-Content/common.txt" \
+    "/usr/share/wordlists/dirb/common.txt"
+check_wordlist "top-1000-passwords" \
+    "/usr/share/seclists/Passwords/Common-Credentials/10-million-password-list-top-1000.txt" \
+    "/usr/share/seclists/Passwords/Common-Credentials/xato-net-10-million-passwords-1000.txt" \
+    "/usr/share/seclists/Passwords/Common-Credentials/2023-200_most_used_passwords.txt"
+check_wordlist "usernames" \
+    "/usr/share/seclists/Usernames/Names/names.txt"
 
 if [[ "$SECLISTS_MISSING" == true && "$MODE" == "install" ]]; then
     info "Installing SecLists..."
